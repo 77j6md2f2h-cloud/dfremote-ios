@@ -1,0 +1,62 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    # macos-latest 会拿到最新的 macOS 机器和 Xcode；
+    # 如果哪天报 runner 不存在，改回 macos-14 / macos-15
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 拉代码
+        uses: actions/checkout@v4
+
+      - name: 看 Xcode 版本
+        run: xcodebuild -version
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成工程
+        run: xcodegen generate
+
+      - name: 编译（不签名）
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project DFRemote.xcodeproj \
+            -scheme DFRemote \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build 2>&1 | tail -60
+
+      - name: 打包成未签名 IPA
+        run: |
+          set -e
+          APP="build/Build/Products/Release-iphoneos/DFRemote.app"
+          test -d "$APP"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry DFRemote-v1.0-unsigned.ipa Payload
+          ls -lh DFRemote-v1.0-unsigned.ipa
+          echo "---- 二进制架构 ----"
+          lipo -info Payload/DFRemote.app/DFRemote || true
+
+      - name: 上传 ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: DFRemote-ipa
+          path: DFRemote-v1.0-unsigned.ipa
+          if-no-files-found: error

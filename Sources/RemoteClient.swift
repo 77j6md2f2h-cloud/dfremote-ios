@@ -1,0 +1,410 @@
+import Foundation
+import Combine
+import Network
+import UIKit
+
+/// 遥控端网络链路：TCP + 一行一个 JSON，协议和安卓端完全一致。
+///
+/// 连接串里可能有多个 IPv6 地址，只有一部分被运营商做了路由，
+/// 所以所有地址同时试，谁先握手成功用谁。
+final class RemoteClient: ObservableObject {
+
+    static let shared = RemoteClient()
+
+    @Published private(set) var connected = false
+    @Published private(set) var statusText = "未连接"
+    @Published private(set) var hostText = ""
+    @Published private(set) var wifiHoldOn = false
+    @Published private(set) var wifiRemain = 0
+    @Published private(set) var captureOK = true
+    @Published var image: UIImage?
+    @Published var logLines: [String] = []
+
+    private let queue = DispatchQueue(label: "dfremote.net")
+    private var conn: NWConnection?
+    private var candidates: [NWConnection] = []
+    private var authed = false
+    private var connecting = false
+    private var code = ""
+    private var hostName = ""
+    private var buffer = Data()
+    private var lastRecv = Date()
+    private var timeout: DispatchWorkItem?
+    private var seq = 0
+    private let seqLock = NSLock()
+    private var shots: [Int: ShotBuf] = [:]
+
+    private struct ShotBuf {
+        var total: Int
+        var parts: [String?]
+        var auto: Bool
+        var preview: Bool
+    }
+
+    private init() {}
+
+    // MARK: - 连接
+
+    func connect(payload: ConnPayload) {
+        if let e = payload.error {
+            logLine(e)
+            return
+        }
+        connect(endpoints: payload.endpoints, code: payload.code)
+    }
+
+    func connect(endpoints: [(String, UInt16)], code: String) {
+        disconnect()
+        guard !endpoints.isEmpty else {
+            logLine("没有可用的地址")
+            return
+        }
+        self.code = code
+        authed = false
+        connecting = true
+        buffer.removeAll()
+        setStatus("正在连接 \(endpoints.count) 个地址…")
+        logLine("正在连接 \(endpoints.count) 个地址…")
+
+        let t = DispatchWorkItem { [weak self] in
+            guard let self = self, self.connecting else { return }
+            self.connecting = false
+            self.logLine("8 秒内没连上：被控端可能没开网络监听，或被防火墙挡了")
+            self.setStatus("连接失败")
+            self.cancelCandidates()
+        }
+        timeout = t
+        queue.asyncAfter(deadline: .now() + 8, execute: t)
+
+        for (host, port) in endpoints {
+            guard let p = NWEndpoint.Port(rawValue: port) else { continue }
+            let c = NWConnection(host: NWEndpoint.Host(host), port: p, using: .tcp)
+            candidates.append(c)
+            c.stateUpdateHandler = { [weak self] state in
+                guard let self = self else { return }
+                switch state {
+                case .ready:
+                    self.adopt(c, host: host)
+                case .failed(let err):
+                    self.logLine("地址 \(host) 连不上：\(err.localizedDescription)")
+                default:
+                    break
+                }
+            }
+            c.start(queue: queue)
+        }
+    }
+
+    /// 第一个 ready 的连接胜出，其余立刻关掉
+    private func adopt(_ c: NWConnection, host: String) {
+        guard conn == nil else {
+            c.cancel()
+            return
+        }
+        connecting = false
+        timeout?.cancel()
+        timeout = nil
+        conn = c
+        hostName = host
+        for other in candidates where other !== c {
+            other.cancel()
+        }
+        candidates.removeAll()
+        sendRaw(c, ["cmd": "auth", "code": code])
+        receiveLoop(c)
+    }
+
+    private func receiveLoop(_ c: NWConnection) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [weak self] data, _, complete, error in
+            guard let self = self else { return }
+            if let d = data, !d.isEmpty {
+                self.lastRecv = Date()
+                self.buffer.append(d)
+                self.drain()
+            }
+            if error != nil || complete {
+                if self.authed || self.connecting {
+                    self.logLine("连接断开")
+                }
+                self.disconnect()
+                return
+            }
+            self.receiveLoop(c)
+        }
+    }
+
+    private func drain() {
+        while let idx = buffer.firstIndex(of: 0x0A) {
+            let line = Data(buffer.prefix(upTo: idx))
+            buffer.removeSubrange(buffer.startIndex...idx)
+            guard !line.isEmpty else { continue }
+            if let obj = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] {
+                handle(obj)
+            } else if let text = String(data: line, encoding: .utf8) {
+                logLine("收到非 JSON：\(text)")
+            }
+        }
+    }
+
+    private func handle(_ obj: [String: Any]) {
+        if !authed {
+            guard (obj["cmd"] as? String) == "auth" else { return }
+            if (obj["ok"] as? Bool) == true {
+                authed = true
+                connecting = false
+                timeout?.cancel()
+                timeout = nil
+                let shown = hostName.isEmpty ? "被控端" : hostName
+                DispatchQueue.main.async { self.hostText = shown }
+                setConnected(true)
+                logLine("已连上 \(shown)，配对码核对通过")
+                startBeat()
+            } else {
+                logLine("被控端拒绝了：\((obj["msg"] as? String) ?? "配对码不对")")
+                disconnect()
+            }
+            return
+        }
+
+        guard let cmd = obj["cmd"] as? String else { return }
+        switch cmd {
+        case "pong":
+            break
+        case "ack":
+            let ok = (obj["ok"] as? Bool) ?? false
+            logLine(ok ? "✓ 指令执行成功" : "✗ 执行失败（无障碍没开，或被系统拒绝）")
+            if let hold = obj["hold"] as? Bool {
+                setWifi(hold, remain: (obj["remain"] as? Int) ?? 0)
+            }
+            if let cap = obj["capture"] as? Bool { setCapture(cap) }
+            if let msg = obj["msg"] as? String, !msg.isEmpty { logLine(msg) }
+        case "state":
+            if let cap = obj["capture"] as? Bool { setCapture(cap) }
+        case "shot_begin":
+            let id = (obj["id"] as? Int) ?? 0
+            let total = max((obj["total"] as? Int) ?? 0, 0)
+            let preview = (obj["preview"] as? Bool) ?? false
+            let auto = (obj["auto"] as? Bool) ?? false
+            shots[id] = ShotBuf(total: total,
+                                parts: [String?](repeating: nil, count: total),
+                                auto: auto, preview: preview)
+            if !preview && !auto {
+                logLine("收到画面：\((obj["w"] as? Int) ?? 0)×\((obj["h"] as? Int) ?? 0)，\(total) 片")
+            }
+        case "shot_data":
+            let id = (obj["id"] as? Int) ?? 0
+            let index = (obj["seq"] as? Int) ?? -1
+            guard var b = shots[id], index >= 0, index < b.parts.count else { return }
+            b.parts[index] = obj["data"] as? String
+            shots[id] = b
+        case "shot_end":
+            let id = (obj["id"] as? Int) ?? 0
+            guard let b = shots.removeValue(forKey: id) else {
+                logLine("画面数据缺失")
+                return
+            }
+            guard !b.parts.contains(where: { $0 == nil }) else {
+                logLine("画面有缺片，丢弃这一帧")
+                return
+            }
+            let joined = b.parts.compactMap { $0 }.joined()
+            guard let data = Data(base64Encoded: joined), let img = UIImage(data: data) else {
+                logLine("画面解码失败")
+                return
+            }
+            DispatchQueue.main.async { self.image = img }
+            if !b.auto && !b.preview {
+                logLine("画面已收齐 \(Int(img.size.width))×\(Int(img.size.height))")
+            }
+        case "error":
+            logLine("被控端报错：\((obj["msg"] as? String) ?? "")")
+        default:
+            break
+        }
+    }
+
+    private func startBeat() {
+        let w = DispatchWorkItem { [weak self] in
+            guard let self = self, self.authed else { return }
+            if Date().timeIntervalSince(self.lastRecv) > 12 {
+                self.logLine("心跳超时，主动断开")
+                self.disconnect()
+                return
+            }
+            self.send(["cmd": "ping"])
+            self.queue.asyncAfter(deadline: .now() + 4) { [weak self] in self?.startBeat() }
+        }
+        queue.asyncAfter(deadline: .now() + 4, execute: w)
+    }
+
+    func disconnect() {
+        let was = authed
+        let keepStatus = connecting
+        authed = false
+        connecting = false
+        timeout?.cancel()
+        timeout = nil
+        conn?.cancel()
+        conn = nil
+        cancelCandidates()
+        buffer.removeAll()
+        shots.removeAll()
+        setConnected(false)
+        if !keepStatus { setStatus("未连接") }
+        if was { logLine("连接已断开") }
+    }
+
+    private func cancelCandidates() {
+        for c in candidates { c.cancel() }
+        candidates.removeAll()
+    }
+
+    // MARK: - 发送
+
+    @discardableResult
+    func send(_ obj: [String: Any]) -> Bool {
+        guard let c = conn, authed else { return false }
+        return sendRaw(c, obj)
+    }
+
+    private func sendRaw(_ c: NWConnection, _ obj: [String: Any]) -> Bool {
+        guard let data = try? JSONSerialization.data(withJSONObject: obj),
+              let text = String(data: data, encoding: .utf8),
+              let out = (text + "\n").data(using: .utf8) else { return false }
+        c.send(content: out, completion: .contentProcessed { [weak self] error in
+            if let error = error {
+                self?.logLine("发送失败：\(error.localizedDescription)")
+            }
+        })
+        return true
+    }
+
+    private func nextId() -> Int {
+        seqLock.lock()
+        defer { seqLock.unlock() }
+        seq += 1
+        return seq
+    }
+
+    // MARK: - 指令
+
+    func tap(x: Double, y: Double, dur: Int = 60, long: Bool = false) {
+        let obj: [String: Any] = [
+            "cmd": long ? "longpress" : "tap",
+            "x": x, "y": y, "dur": long ? max(dur, 500) : dur,
+            "id": nextId()
+        ]
+        if !send(obj) { logLine("还没连上，发不出去") }
+    }
+
+    func swipe(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, dur: Int = 300) {
+        let obj: [String: Any] = [
+            "cmd": "swipe", "x1": x1, "y1": y1, "x2": x2, "y2": y2,
+            "dur": dur, "id": nextId()
+        ]
+        if !send(obj) { logLine("还没连上，发不出去") }
+    }
+
+    func global(_ name: String) {
+        if !send(["cmd": name, "id": nextId()]) { logLine("还没连上，发不出去") }
+    }
+
+    func unlock() {
+        if !send(["cmd": "unlock", "id": nextId()]) { logLine("还没连上，发不出去") }
+    }
+
+    func capture() {
+        if !send(["cmd": "cap", "id": nextId()]) { logLine("还没连上，发不出去") }
+    }
+
+    func shot(preview: Bool) {
+        if !send(["cmd": "shot", "preview": preview, "id": nextId()]) {
+            logLine("还没连上，发不出去")
+        }
+    }
+
+    func locate(x: Double, y: Double) {
+        _ = send(["cmd": "locate", "x": x, "y": y, "id": nextId()])
+    }
+
+    func wifiHold(_ minutes: Int) {
+        if !send(["cmd": "wifi_hold", "minutes": minutes, "id": nextId()]) {
+            logLine("还没连上，发不出去")
+        }
+    }
+
+    func wifiRestore() {
+        if !send(["cmd": "wifi_restore", "id": nextId()]) {
+            logLine("还没连上，发不出去")
+        }
+    }
+
+    func wifiStatus() {
+        _ = send(["cmd": "wifi_status", "id": nextId()])
+    }
+
+    func playMacro(_ m: Macro) {
+        guard connected else {
+            logLine("还没连上，发不出去")
+            return
+        }
+        logLine("联动「\(m.name)」开始，共 \(m.steps.count) 步")
+        queue.async { [weak self] in
+            guard let self = self else { return }
+            for (i, s) in m.steps.enumerated() {
+                if i > 0 {
+                    Thread.sleep(forTimeInterval: Double(max(m.intervalMs, 200)) / 1000.0)
+                }
+                let id = self.nextId()
+                var obj: [String: Any]
+                switch s.type {
+                case "swipe":
+                    obj = ["cmd": "swipe", "x1": s.x, "y1": s.y, "x2": s.x2, "y2": s.y2,
+                           "dur": s.dur, "id": id]
+                case "home", "back", "recents":
+                    obj = ["cmd": s.type, "id": id]
+                default:
+                    obj = ["cmd": s.type, "x": s.x, "y": s.y, "dur": s.dur, "id": id]
+                }
+                self.send(obj)
+                self.logLine("联动第 \(i + 1) 步 \(s.label.isEmpty ? s.type : s.label)")
+            }
+        }
+    }
+
+    // MARK: - 状态与日志
+
+    func logLine(_ s: String) {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        let line = "[" + f.string(from: Date()) + "] " + s
+        DispatchQueue.main.async {
+            self.logLines.append(line)
+            if self.logLines.count > 200 {
+                self.logLines.removeFirst(self.logLines.count - 200)
+            }
+        }
+    }
+
+    private func setConnected(_ on: Bool) {
+        DispatchQueue.main.async {
+            self.connected = on
+            self.statusText = on ? "已连接" : "未连接"
+        }
+    }
+
+    private func setStatus(_ s: String) {
+        DispatchQueue.main.async { self.statusText = s }
+    }
+
+    private func setWifi(_ hold: Bool, remain: Int) {
+        DispatchQueue.main.async {
+            self.wifiHoldOn = hold
+            self.wifiRemain = remain
+        }
+    }
+
+    private func setCapture(_ v: Bool) {
+        DispatchQueue.main.async { self.captureOK = v }
+    }
+}
