@@ -25,6 +25,10 @@ struct PointsView: View {
                 apply(saved, asNew: asNew)
             }
         }
+        .onAppear {
+            points = Store.shared.points
+            macros = Store.shared.macros
+        }
         .sheet(isPresented: $makingMacro) {
             MacroEditor(points: points) { m in
                 var list = macros
@@ -72,7 +76,7 @@ struct PointsView: View {
             }
 
             if points.isEmpty {
-                Text("还没有点位。坐标用 0~1 的比例：左上角 (0,0)，右下角 (1,1)，换手机也不会点偏。")
+                Text("还没有点位。可以点下面的「＋ 添加」手填 0~1 坐标，也可以回「开始」页开「取点」，直接在画面上点或拖一下就存一个点位。")
                     .font(.system(size: 11.5))
                     .foregroundColor(Theme.sub)
             } else {
