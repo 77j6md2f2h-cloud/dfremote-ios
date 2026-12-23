@@ -1,45 +1,26 @@
 workflows:
   ios-ipa:
-    name: DFRemote IPA（无签名 · TrollStore 用）
+    name: DFRemote IPA
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
       xcode: latest
-      vars:
-        SCHEME: DFRemote
-        BUNDLE_ID: com.doubao.btremote.ctrl
-        IPA_NAME: DFRemote-v1.0.ipa
-    triggering:
-      events:
-        - type: push
-          branch_patterns:
-            - pattern: main
-              include: true
-      cancel_previous_builds: true
     scripts:
-      - name: 准备 XcodeGen
+      - name: Install XcodeGen
         script: |
           set -e
           if ! command -v xcodegen >/dev/null 2>&1; then
-            echo "没装 xcodegen，正在安装…"
-            brew install xcodegen || true
+            brew install xcodegen
           fi
-          command -v xcodegen || {
-            echo "brew 装不上，改用官方预编译包"
-            curl -sL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xcodegen.zip
-            unzip -q -o /tmp/xcodegen.zip -d /tmp/xg
-            sudo cp -R /tmp/xg/xcodegen/lib/* /usr/local/lib/ 2>/dev/null || true
-            export PATH="/tmp/xg/xcodegen/bin:$PATH"
-            xcodegen --version
-          }
+          xcodegen --version
           xcodegen generate
           xcodebuild -version
-      - name: 编译（不签名）
+      - name: Build
         script: |
           set -o pipefail
           xcodebuild \
             -project DFRemote.xcodeproj \
-            -scheme "$SCHEME" \
+            -scheme DFRemote \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
@@ -49,27 +30,16 @@ workflows:
             CODE_SIGN_IDENTITY="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
             build 2>&1 | tail -80
-      - name: 打包成 ipa
+      - name: Package IPA
         script: |
           set -e
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
-          echo "产物：$APP"
-          [ -n "$APP" ] || { echo "没找到 .app，编译失败了"; exit 1; }
-          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist" || true
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist" || true
+          echo "app: $APP"
+          [ -n "$APP" ] || { echo "no .app produced"; exit 1; }
           rm -rf out && mkdir -p out/Payload
           cp -R "$APP" out/Payload/
-          cd out && zip -qry "../$IPA_NAME" Payload && cd ..
-          ls -lh "$IPA_NAME"
-          unzip -l "$IPA_NAME" | head -20
+          cd out && zip -qry ../DFRemote-v1.0.ipa Payload && cd ..
+          ls -lh DFRemote-v1.0.ipa
     artifacts:
-      - $IPA_NAME
+      - DFRemote-v1.0.ipa
       - build/Build/Products/Release-iphoneos/*.app
-      - build/Build/Products/Release-iphoneos/*.dSYM
-    publishing:
-      email:
-        recipients:
-          - self
-        notify:
-          success: true
-          failure: true
