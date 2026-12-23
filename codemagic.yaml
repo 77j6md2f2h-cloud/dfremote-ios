@@ -29,7 +29,13 @@ workflows:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
-            build 2>&1 | tail -80
+            build > build.log 2>&1 || true
+          echo "===== ERRORS ====="
+          grep -n -E "error: |BUILD FAILED" build.log | head -40 || true
+          echo "===== TAIL ====="
+          tail -30 build.log
+          echo "===== RESULT ====="
+          grep -q "BUILD SUCCEEDED" build.log
       - name: Package IPA
         script: |
           set -e
@@ -43,3 +49,4 @@ workflows:
     artifacts:
       - DFRemote-v1.0.ipa
       - build/Build/Products/Release-iphoneos/*.app
+      - build.log
