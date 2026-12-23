@@ -12,6 +12,7 @@ struct ConnView: View {
         ScrollView {
             VStack(spacing: 10) {
                 connectCard
+                SmsCard(client: client)
                 wifiCard
                 logCard
                 Spacer(minLength: 20)

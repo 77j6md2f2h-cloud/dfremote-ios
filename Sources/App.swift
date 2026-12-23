@@ -53,7 +53,7 @@ struct RootView: View {
             Text("手机控手机 · IPv6 网络通道")
                 .font(.system(size: 12.5))
                 .foregroundColor(.white.opacity(0.8))
-            Text("iOS 版 v1.0")
+            Text("iOS 版 v1.1")
                 .font(.system(size: 12.5))
                 .foregroundColor(.white.opacity(0.8))
         }

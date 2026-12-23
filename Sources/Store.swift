@@ -16,6 +16,17 @@ final class Store {
         set { encode(newValue, key: "macros") }
     }
 
+    /// 短信指令：口令 + 最多 5 个号码，和被控端同步的是同一份
+    var smsToken: String {
+        get { d.string(forKey: "sms_token") ?? "" }
+        set { d.set(newValue, forKey: "sms_token") }
+    }
+
+    var smsNumbers: [String] {
+        get { d.stringArray(forKey: "sms_numbers") ?? [] }
+        set { d.set(newValue, forKey: "sms_numbers") }
+    }
+
     var lastPayload: String {
         get { d.string(forKey: "last_payload") ?? "" }
         set { d.set(newValue, forKey: "last_payload") }

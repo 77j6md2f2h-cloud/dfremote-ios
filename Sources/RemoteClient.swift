@@ -17,6 +17,11 @@ final class RemoteClient: ObservableObject {
     @Published private(set) var wifiHoldOn = false
     @Published private(set) var wifiRemain = 0
     @Published private(set) var captureOK = true
+    /// 同步短信配置的结果说明，显示在短信卡片状态行
+    @Published private(set) var smsAckNote = ""
+    /// 被控端当前存的短信配置（连上后自动拉一次）
+    @Published private(set) var remoteSmsToken: String?
+    @Published private(set) var remoteSmsNumbers: [String]?
     @Published var image: UIImage?
     @Published var logLines: [String] = []
 
@@ -159,6 +164,7 @@ final class RemoteClient: ObservableObject {
                 setConnected(true)
                 logLine("已连上 \(shown)，配对码核对通过")
                 startBeat()
+                smsGet()
             } else {
                 logLine("被控端拒绝了：\((obj["msg"] as? String) ?? "配对码不对")")
                 disconnect()
@@ -172,12 +178,39 @@ final class RemoteClient: ObservableObject {
             break
         case "ack":
             let ok = (obj["ok"] as? Bool) ?? false
+            if obj["smsauth"] != nil || obj["smsready"] != nil {
+                // 这是「同步短信指令」的回执，单独说清楚
+                let auth = (obj["smsauth"] as? Bool) ?? false
+                let ready = (obj["smsready"] as? Bool) ?? false
+                let note = ok
+                    ? "✓ 被控端已保存（短信权限：\(auth ? "有" : "没有")，回信就绪：\(ready ? "是" : "否")）"
+                    : "✗ 被控端拒绝：口令要 4 位数字"
+                DispatchQueue.main.async { self.smsAckNote = note }
+                logLine(note)
+                if !auth {
+                    logLine("提示：被控端还没给短信权限，去被控端点「本机授权」里的「短信」")
+                }
+                break
+            }
             logLine(ok ? "✓ 指令执行成功" : "✗ 执行失败（无障碍没开，或被系统拒绝）")
             if let hold = obj["hold"] as? Bool {
                 setWifi(hold, remain: (obj["remain"] as? Int) ?? 0)
             }
             if let cap = obj["capture"] as? Bool { setCapture(cap) }
             if let msg = obj["msg"] as? String, !msg.isEmpty { logLine(msg) }
+        case "smsinfo":
+            let tk = (obj["token"] as? String) ?? ""
+            let arr = (obj["numbers"] as? [String]) ?? []
+            let ready = (obj["ready"] as? Bool) ?? false
+            let access = (obj["access"] as? Bool) ?? false
+            DispatchQueue.main.async {
+                self.remoteSmsToken = tk
+                self.remoteSmsNumbers = arr
+            }
+            logLine("被控端现有短信配置：口令 " + (tk.count == 4 ? tk : "未设置") +
+                    "、号码 \(arr.filter { !$0.isEmpty }.count) 个" +
+                    (access ? "、短信权限已给" : "、短信权限没给"))
+            _ = ready
         case "state":
             if let cap = obj["capture"] as? Bool { setCapture(cap) }
         case "shot_begin":
@@ -307,6 +340,35 @@ final class RemoteClient: ObservableObject {
 
     func global(_ name: String) {
         if !send(["cmd": name, "id": nextId()]) { logLine("还没连上，发不出去") }
+    }
+
+    /// 把口令和号码同步到被控端。返回是否成功写出去
+    @discardableResult
+    func smsSet(token: String, numbers: [String]) -> Bool {
+        let arr = numbers.map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let id = nextId()
+        let ok = send([
+            "cmd": "smsset",
+            "id": id,
+            "token": token,
+            "numbers": arr
+        ])
+        if !ok {
+            DispatchQueue.main.async { self.smsAckNote = "✗ 发送失败：先连上被控端" }
+            logLine("同步短信指令失败：还没连上")
+            return false
+        }
+        DispatchQueue.main.async { self.smsAckNote = "已发给被控端，等确认…" }
+        logLine("已下发短信指令：口令 \(token)、号码 \(arr.count) 个")
+        return true
+    }
+
+    /// 问一下被控端现在存的是什么
+    func smsGet() {
+        if send(["cmd": "smsget", "id": nextId()]) {
+            logLine("正在读取被控端的短信配置…")
+        }
     }
 
     func unlock() {
