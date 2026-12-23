@@ -20,8 +20,9 @@ struct PointsView: View {
             .padding(12)
         }
         .sheet(item: $editing) { p in
-            PointEditor(original: p, isNew: isNew) { saved in
-                apply(saved, isNew: isNew)
+            let asNew = isNew
+            PointEditor(original: p, isNew: asNew) { saved in
+                apply(saved, asNew: asNew)
             }
         }
         .sheet(isPresented: $makingMacro) {
@@ -156,17 +157,18 @@ struct PointsView: View {
         }
     }
 
-    private func apply(_ p: Point, isNew: Bool) {
+    /// 注意：参数不能叫 isNew，会和 @State isNew 撞名，函数里赋值就变成给 let 赋值
+    private func apply(_ p: Point, asNew added: Bool) {
         var list = points
-        if isNew || !list.contains(where: { $0.id == p.id }) {
+        if added || !list.contains(where: { $0.id == p.id }) {
             list.append(p)
         } else if let i = list.firstIndex(where: { $0.id == p.id }) {
             list[i] = p
         }
         points = list
         Store.shared.points = list
-        isNew = false
-        editing = nil
+        self.isNew = false
+        self.editing = nil
     }
 
     private func remove(_ p: Point) {
