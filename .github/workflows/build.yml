@@ -7,9 +7,16 @@ on:
 
 jobs:
   build:
-    # macos-latest 会拿到最新的 macOS 机器和 Xcode；
-    # 如果哪天报 runner 不存在，改回 macos-14 / macos-15
-    runs-on: macos-latest
+    # GitHub 的 macOS 机器 2026-11 起极缺，两个池子同时排队，谁先拿到机器用谁
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            tag: arm64
+          - runner: macos-15-intel
+            tag: intel
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
 
     steps:
@@ -51,12 +58,11 @@ jobs:
           cp -R "$APP" Payload/
           zip -qry DFRemote-v1.0-unsigned.ipa Payload
           ls -lh DFRemote-v1.0-unsigned.ipa
-          echo "---- 二进制架构 ----"
           lipo -info Payload/DFRemote.app/DFRemote || true
 
       - name: 上传 ipa
         uses: actions/upload-artifact@v4
         with:
-          name: DFRemote-ipa
+          name: DFRemote-ipa-${{ matrix.tag }}
           path: DFRemote-v1.0-unsigned.ipa
           if-no-files-found: error
