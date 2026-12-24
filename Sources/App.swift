@@ -20,10 +20,8 @@ struct RootView: View {
                 switch tab {
                 case 0:
                     StartView(client: client)
-                case 1:
-                    PointsView(client: client)
                 default:
-                    ConnView(client: client)
+                    SettingsView(client: client)
                 }
             }
             tabBar
@@ -34,10 +32,9 @@ struct RootView: View {
     private var tabBar: some View {
         HStack(spacing: 0) {
             tabItem("开始", 0)
-            tabItem("点位", 1)
-            tabItem("连接", 2)
+            tabItem("设置", 1)
         }
-        .frame(height: 56)
+        .frame(height: 40)
         .background(Color.white.ignoresSafeArea(edges: .bottom))
         .overlay(Rectangle().frame(height: 0.5).foregroundColor(Theme.stroke), alignment: .top)
     }
@@ -47,7 +44,7 @@ struct RootView: View {
             tab = index
         } label: {
             Text(title)
-                .font(.system(size: 16, weight: tab == index ? .bold : .regular))
+                .font(.system(size: 14, weight: tab == index ? .bold : .regular))
                 .foregroundColor(tab == index ? Theme.green : Theme.sub)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

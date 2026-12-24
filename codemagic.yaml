@@ -44,8 +44,8 @@ workflows:
           [ -n "$APP" ] || { echo "no .app produced"; exit 1; }
           rm -rf out && mkdir -p out/Payload
           cp -R "$APP" out/Payload/
-          cd out && zip -qry ../DFRemote-v1.0.ipa Payload && cd ..
-          ls -lh DFRemote-v1.0.ipa
+          cd out && zip -qry ../DFRemote-v1.4.ipa Payload && cd ..
+          ls -lh DFRemote-v1.4.ipa
       - name: Publish IPA to dist branch
         script: |
           set +e
@@ -54,7 +54,7 @@ workflows:
           echo "remote: $REMOTE"
           rm -rf /tmp/pub && mkdir -p /tmp/pub && cd /tmp/pub
           git init -q
-          cp "$ROOT/DFRemote-v1.0.ipa" DFRemote.ipa
+          cp "$ROOT/DFRemote-v1.4.ipa" DFRemote.ipa
           ls -lh DFRemote.ipa
           git add DFRemote.ipa
           git -c user.email="ci@codemagic.io" -c user.name="Codemagic CI" commit -qm "publish ipa"
@@ -64,6 +64,6 @@ workflows:
           echo "IPA_URL: https://raw.githubusercontent.com/77j6md2f2h-cloud/dfremote-ios/dist/DFRemote.ipa"
           echo "===================="
     artifacts:
-      - DFRemote-v1.0.ipa
+      - DFRemote-v1.4.ipa
       - build/Build/Products/Release-iphoneos/*.app
       - build.log

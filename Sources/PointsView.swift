@@ -285,14 +285,35 @@ struct PointEditor: View {
 
 // MARK: - 联动编辑
 
+/// 新建 / 编辑联动：系统动作和点位都能往步骤列表里加，步骤按点的先后顺序执行，可以上下移动和删除。
 struct MacroEditor: View {
+    var original: Macro? = nil
     let points: [Point]
     let onSave: (Macro) -> Void
 
     @Environment(\.presentationMode) private var presentationMode
     @State private var name = "联动"
     @State private var interval = 2.0
-    @State private var picked: Set<UUID> = []
+    @State private var steps: [MacroStep] = []
+    @State private var loaded = false
+
+    private struct SysAct {
+        let title: String
+        let make: () -> MacroStep
+    }
+
+    private var sysActs: [SysAct] {
+        [
+            SysAct(title: "↑ 上滑") { MacroStep(label: "上滑", type: "swipe", x: 0.5, y: 0.72, x2: 0.5, y2: 0.26, dur: 260) },
+            SysAct(title: "↓ 下滑") { MacroStep(label: "下滑", type: "swipe", x: 0.5, y: 0.28, x2: 0.5, y2: 0.74, dur: 260) },
+            SysAct(title: "← 左滑") { MacroStep(label: "左滑", type: "swipe", x: 0.84, y: 0.5, x2: 0.18, y2: 0.5, dur: 260) },
+            SysAct(title: "右滑 →") { MacroStep(label: "右滑", type: "swipe", x: 0.16, y: 0.5, x2: 0.82, y2: 0.5, dur: 260) },
+            SysAct(title: "⌂ 主屏") { MacroStep(label: "主屏", type: "home") },
+            SysAct(title: "↩ 返回") { MacroStep(label: "返回", type: "back") },
+            SysAct(title: "▢ 最近") { MacroStep(label: "最近", type: "recents") },
+            SysAct(title: "唤醒解锁") { MacroStep(label: "唤醒解锁", type: "unlock") }
+        ]
+    }
 
     var body: some View {
         NavigationView {
@@ -305,30 +326,98 @@ struct MacroEditor: View {
                         Text("每步间隔 \(Double(interval), specifier: "%.1f") 秒")
                     }
                 }
-                Section(header: Text("选点位（按这里顺序连按）")) {
-                    if points.isEmpty {
-                        Text("先添加点位").foregroundColor(Theme.sub)
-                    } else {
-                        ForEach(points) { p in
+
+                Section(header: Text("系统动作（点一下加到末尾）")) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                        ForEach(sysActs, id: \.title) { act in
                             Button {
-                                if picked.contains(p.id) {
-                                    picked.remove(p.id)
-                                } else {
-                                    picked.insert(p.id)
-                                }
+                                steps.append(act.make())
                             } label: {
-                                HStack {
-                                    Text(p.name).foregroundColor(.primary)
-                                    Spacer()
-                                    Image(systemName: picked.contains(p.id) ? "checkmark.circle.fill" : "circle")
-                                        .foregroundColor(picked.contains(p.id) ? Theme.green : Theme.sub)
+                                Text(act.title)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                                    .frame(maxWidth: .infinity, minHeight: 34)
+                                    .background(RoundedRectangle(cornerRadius: 17).fill(Theme.pillBg))
+                                    .foregroundColor(Theme.pillText)
+                                    .overlay(RoundedRectangle(cornerRadius: 17).stroke(Theme.stroke, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section(header: Text("我的点位（点一下加到末尾）")) {
+                    if points.isEmpty {
+                        Text("先回「开始」页取一个点位").foregroundColor(Theme.sub)
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                            ForEach(points) { p in
+                                Button {
+                                    steps.append(MacroStep(label: p.name, type: p.type, x: p.x, y: p.y,
+                                                           x2: p.x2, y2: p.y2, dur: p.dur))
+                                } label: {
+                                    Text(p.name)
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.75)
+                                        .frame(maxWidth: .infinity, minHeight: 34)
+                                        .background(RoundedRectangle(cornerRadius: 17).fill(Theme.bg))
+                                        .foregroundColor(Theme.pillText)
+                                        .overlay(RoundedRectangle(cornerRadius: 17).stroke(Theme.stroke, lineWidth: 1))
                                 }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+
+                Section(header: Text("步骤（按顺序执行）")) {
+                    if steps.isEmpty {
+                        Text("还没有步骤。上面点动作或点位，就会按点的顺序排进来。")
+                            .font(.system(size: 12))
+                            .foregroundColor(Theme.sub)
+                    } else {
+                        ForEach(Array(steps.enumerated()), id: \.offset) { idx, st in
+                            HStack(spacing: 6) {
+                                Text("\(idx + 1)")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundColor(Theme.sub)
+                                    .frame(width: 18, alignment: .leading)
+                                Text(st.label.isEmpty ? st.type : st.label)
+                                    .font(.system(size: 14))
+                                Spacer()
+                                Button(action: { moveUp(idx) }) {
+                                    Image(systemName: "chevron.up")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundColor(idx == 0 ? Theme.stroke : Theme.pillText)
+                                        .frame(width: 30, height: 30)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(idx == 0)
+                                Button(action: { moveDown(idx) }) {
+                                    Image(systemName: "chevron.down")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundColor(idx == steps.count - 1 ? Theme.stroke : Theme.pillText)
+                                        .frame(width: 30, height: 30)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(idx == steps.count - 1)
+                                Button(action: { steps.remove(at: idx) }) {
+                                    Image(systemName: "trash")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundColor(Color(red: 0.85, green: 0.25, blue: 0.25))
+                                        .frame(width: 30, height: 30)
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
                 }
             }
-            .navigationTitle("新建联动")
+            .navigationTitle(original == nil ? "新建联动" : "编辑联动")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -336,19 +425,34 @@ struct MacroEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") { save() }
-                        .disabled(picked.isEmpty)
+                        .disabled(steps.isEmpty)
                 }
+            }
+        }
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            if let m = original {
+                name = m.name
+                interval = max(0.2, Double(m.intervalMs) / 1000.0)
+                steps = m.steps
             }
         }
     }
 
+    private func moveUp(_ i: Int) {
+        guard i > 0, i < steps.count else { return }
+        steps.swapAt(i, i - 1)
+    }
+
+    private func moveDown(_ i: Int) {
+        guard i >= 0, i < steps.count - 1 else { return }
+        steps.swapAt(i, i + 1)
+    }
+
     private func save() {
-        var steps: [MacroStep] = []
-        for p in points where picked.contains(p.id) {
-            steps.append(MacroStep(label: p.name, type: p.type, x: p.x, y: p.y,
-                                   x2: p.x2, y2: p.y2, dur: p.dur))
-        }
-        let m = Macro(name: name.isEmpty ? "联动" : name,
+        let m = Macro(id: original?.id ?? UUID(),
+                      name: name.isEmpty ? "联动" : name,
                       intervalMs: Int(interval * 1000),
                       steps: steps)
         onSave(m)

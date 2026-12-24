@@ -423,7 +423,7 @@ final class RemoteClient: ObservableObject {
                 case "swipe":
                     obj = ["cmd": "swipe", "x1": s.x, "y1": s.y, "x2": s.x2, "y2": s.y2,
                            "dur": s.dur, "id": id]
-                case "home", "back", "recents":
+                case "home", "back", "recents", "unlock":
                     obj = ["cmd": s.type, "id": id]
                 default:
                     obj = ["cmd": s.type, "x": s.x, "y": s.y, "dur": s.dur, "id": id]

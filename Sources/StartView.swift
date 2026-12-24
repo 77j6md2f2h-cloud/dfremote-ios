@@ -2,10 +2,13 @@ import SwiftUI
 import Combine
 import UIKit
 
+/// 开始页：左边窄日志条 + 右边被控端画面（贴右、不留黑边），底部两排各三颗胶囊。
+/// 「自动」常开：只在页面可见、App 在前台、且没开取点时每 3 秒要一帧预览。
 struct StartView: View {
     @ObservedObject var client: RemoteClient
+    @Environment(\.scenePhase) private var scenePhase
 
-    @State private var autoRefresh = false
+    @State private var live = false
     @State private var pickMode = false
     @State private var toast: String? = nil
     @State private var dragFrom: CGPoint? = nil
@@ -20,11 +23,9 @@ struct StartView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            headRow
-            GeometryReader { geo in
-                let logW = max(96, (geo.size.width - 8) / 3)
+            GeometryReader { _ in
                 HStack(spacing: 8) {
-                    logColumn.frame(width: logW)
+                    logColumn.frame(width: 65)
                     screenBox
                 }
             }
@@ -33,18 +34,7 @@ struct StartView: View {
         .padding(.horizontal, 10)
         .padding(.top, 6)
         .padding(.bottom, 6)
-        .overlay(alignment: .top) {
-            if let t = toast {
-                Text(t)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.78)))
-                    .padding(.top, 26)
-                    .transition(.opacity)
-            }
-        }
+        .overlay(alignment: .top) { toastView }
         .sheet(item: $editingPick) { p in
             PointEditor(original: p, isNew: true) { saved in
                 var list = Store.shared.points
@@ -56,57 +46,31 @@ struct StartView: View {
                 editingPick = nil
             }
         }
+        .onAppear { live = true }
+        .onDisappear { live = false }
         .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
-            if autoRefresh && client.connected {
-                client.shot(preview: true)
+            // 自动刷新：页面可见 + App 在前台 + 已连接 + 没在取点
+            guard live, scenePhase == .active, client.connected, !pickMode else { return }
+            client.shot(preview: true)
+        }
+    }
+
+    private var toastView: some View {
+        Group {
+            if let t = toast {
+                Text(t)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.78)))
+                    .padding(.top, 8)
+                    .transition(.opacity)
             }
         }
     }
 
-    // MARK: 顶部细头
-
-    private var headRow: some View {
-        HStack(spacing: 6) {
-            Button {
-                pickMode.toggle()
-                if pickMode {
-                    say("取点中：点画面 = 取点击点位，拖画面 = 取滑动点位")
-                } else {
-                    mark = nil
-                    say("取点已关，画面恢复直接遥控")
-                }
-            } label: {
-                Text(pickMode ? "取点中" : "取点")
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .lineLimit(1)
-                    .padding(.horizontal, 9)
-                    .frame(height: 22)
-                    .background(
-                        RoundedRectangle(cornerRadius: 11)
-                            .fill(pickMode ? Theme.green : Theme.pillBg)
-                    )
-                    .foregroundColor(pickMode ? .white : Theme.pillText)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 11)
-                            .stroke(pickMode ? Theme.green : Theme.stroke, lineWidth: 1)
-                    )
-            }
-            .buttonStyle(.plain)
-
-            Spacer(minLength: 0)
-
-            Text("自动")
-                .font(.system(size: 10.5))
-                .foregroundColor(Theme.sub)
-            Toggle("", isOn: $autoRefresh)
-                .labelsHidden()
-                .scaleEffect(0.7)
-                .frame(width: 36)
-        }
-        .frame(height: 22)
-    }
-
-    // MARK: 左 1/3 日志
+    // MARK: 左侧日志（65pt，横排能看状态 + 最近几行）
 
     private var logColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -115,19 +79,24 @@ struct StartView: View {
                     .fill(client.connected ? Color(red: 0.24, green: 0.86, blue: 0.52) : Color.orange)
                     .frame(width: 5, height: 5)
                 Text(client.connected ? "已连接" : "未连接")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 9.5, weight: .semibold))
                     .foregroundColor(Color(red: 0.56, green: 0.94, blue: 0.71))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             .padding(.horizontal, 7)
-            .padding(.top, 7)
-            .padding(.bottom, 4)
+            .padding(.top, 8)
+            .padding(.bottom, 5)
+
+            Rectangle()
+                .fill(Color(red: 0.12, green: 0.24, blue: 0.18))
+                .frame(height: 1)
+                .padding(.horizontal, 7)
 
             ScrollViewReader { sp in
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(Array(client.logLines.enumerated()), id: \.offset) { idx, line in
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(tailLines.enumerated()), id: \.offset) { idx, line in
                             Text(line)
                                 .font(.system(size: 8, design: .monospaced))
                                 .foregroundColor(Color(red: 0.72, green: 0.96, blue: 0.82))
@@ -137,20 +106,26 @@ struct StartView: View {
                         }
                     }
                     .padding(.horizontal, 7)
+                    .padding(.top, 6)
                     .padding(.bottom, 6)
                 }
-                .onChange(of: client.logLines.count) { count in
-                    guard count > 0 else { return }
+                .onChange(of: client.logLines.count) { _ in
+                    let n = tailLines.count
+                    guard n > 0 else { return }
                     withAnimation(.easeOut(duration: 0.15)) {
-                        sp.scrollTo(count - 1, anchor: .bottom)
+                        sp.scrollTo(n - 1, anchor: .bottom)
                     }
                 }
             }
         }
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.06, green: 0.12, blue: 0.09)))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(red: 0.06, green: 0.12, blue: 0.09)))
     }
 
-    // MARK: 右 2/3 画面
+    private var tailLines: [String] {
+        Array(client.logLines.suffix(40))
+    }
+
+    // MARK: 右侧画面（300pt 宽，按高度撑满，不留左右黑边）
 
     private var screenBox: some View {
         GeometryReader { geo in
@@ -165,10 +140,9 @@ struct StartView: View {
                         Text("还没有画面")
                             .font(.system(size: 13))
                             .foregroundColor(.white.opacity(0.65))
-                        Text("连上后点「自动」或「截图一张」")
+                        Text("连上后自动刷新")
                             .font(.system(size: 11))
                             .foregroundColor(.white.opacity(0.4))
-                            .multilineTextAlignment(.center)
                     }
                     .padding(8)
                 }
@@ -219,13 +193,14 @@ struct StartView: View {
                     }
             )
         }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: 手势判定
 
     private func handle(from: CGPoint, to: CGPoint, dist: CGFloat, heldMs: Int, box: CGSize) {
         guard client.image != nil else {
-            if pickMode { say("先拿到画面再取点：点「自动」或「截图」") }
+            if pickMode { say("先拿到画面再取点：稍等自动刷新，或去「设置」里抓一张") }
             return
         }
         if pickMode {
@@ -280,7 +255,6 @@ struct StartView: View {
         return (w, h, (box.width - w) / 2, (box.height - h) / 2)
     }
 
-    /// 屏幕坐标 → 0~1 相对坐标
     private func norm(_ p: CGPoint, _ box: CGSize) -> (Double, Double)? {
         guard let r = imageRect(box) else { return nil }
         let nx = Double((p.x - r.ox) / max(r.w, 1))
@@ -289,13 +263,11 @@ struct StartView: View {
         return (nx, ny)
     }
 
-    /// 0~1 相对坐标 → 屏幕坐标（画红点用）
     private func denorm(_ p: (Double, Double), _ box: CGSize) -> CGPoint? {
         guard let r = imageRect(box) else { return nil }
         return CGPoint(x: r.ox + CGFloat(p.0) * r.w, y: r.oy + CGFloat(p.1) * r.h)
     }
 
-    /// 取点：先记红点、弹确认面板，用户点保存才真的存进点位
     private func makePick(type: String, x1: Double, y1: Double, x2: Double, y2: Double, dur: Int) {
         var p = Point()
         p.name = "点位 \(Store.shared.points.count + 1)"
@@ -313,10 +285,6 @@ struct StartView: View {
         (v * 1000).rounded() / 1000
     }
 
-    private func xy(_ v: Double) -> String {
-        String(format: "%.3f", v)
-    }
-
     private func typeCN(_ t: String) -> String {
         if t == "swipe" { return "滑动" }
         if t == "longpress" { return "长按" }
@@ -332,53 +300,57 @@ struct StartView: View {
         }
     }
 
-    // MARK: 底部按键（两行小胶囊）
+    // MARK: 底部两排胶囊（各 3 颗，26pt 高）
 
     private var keyPad: some View {
         VStack(spacing: 6) {
             HStack(spacing: 6) {
-                TinyChip(title: "↑ 上滑") { client.swipe(0.5, 0.72, 0.5, 0.26) }
-                TinyChip(title: "← 左滑") { client.swipe(0.84, 0.5, 0.18, 0.5) }
-                TinyChip(title: "点中心") { client.tap(x: 0.5, y: 0.5) }
-                TinyChip(title: "右滑 →") { client.swipe(0.16, 0.5, 0.82, 0.5) }
-                TinyChip(title: "↓ 下滑") { client.swipe(0.5, 0.28, 0.5, 0.74) }
+                TinyChip(title: "⌂ 主屏", h: 26) { client.global("home") }
+                TinyChip(title: "↩ 返回", h: 26) { client.global("back") }
+                TinyChip(title: "▢ 最近", h: 26) { client.global("recents") }
             }
             HStack(spacing: 6) {
-                TinyChip(title: "⌂ 主屏") { client.global("home") }
-                TinyChip(title: "↩ 返回") { client.global("back") }
-                TinyChip(title: "▢ 最近") { client.global("recents") }
-                TinyChip(title: "◉ 长按") {
+                TinyChip(title: "解锁", h: 26) { client.unlock() }
+                TinyChip(title: "◉ 长按", h: 26) {
                     let p = lastTouch ?? (0.5, 0.5)
                     client.tap(x: p.0, y: p.1, dur: 800, long: true)
                 }
-                TinyChip(title: "解锁") { client.unlock() }
-                TinyChip(title: "截图", accent: true) { client.shot(preview: false) }
+                TinyChip(title: pickMode ? "取点中" : "取点", accent: pickMode, h: 26) {
+                    pickMode.toggle()
+                    if pickMode {
+                        say("取点中：点画面存点位，拖画面存滑动点位")
+                    } else {
+                        mark = nil
+                        say("取点已关，画面恢复直接遥控")
+                    }
+                }
             }
         }
     }
 }
 
-/// 底部窄胶囊：比 ChipView 更矮更小，塞得下 5 个一行
+/// 底部窄胶囊：26pt 高，一排 3 颗
 struct TinyChip: View {
     let title: String
     var accent: Bool = false
+    var h: CGFloat = 26
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.66)
+                .minimumScaleFactor(0.72)
                 .padding(.horizontal, 4)
-                .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
+                .frame(maxWidth: .infinity, minHeight: h, maxHeight: h)
                 .background(
-                    RoundedRectangle(cornerRadius: 17)
+                    RoundedRectangle(cornerRadius: h / 2)
                         .fill(accent ? Theme.green : Theme.pillBg)
                 )
                 .foregroundColor(accent ? .white : Theme.pillText)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 17)
+                    RoundedRectangle(cornerRadius: h / 2)
                         .stroke(accent ? Theme.green : Theme.stroke, lineWidth: 1)
                 )
         }
