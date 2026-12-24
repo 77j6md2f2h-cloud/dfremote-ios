@@ -455,7 +455,7 @@ final class RemoteClient: ObservableObject {
                               "dur": st.dur])
             }
             mArr.append(["id": i + 1, "name": m.name, "slot": m.slotUp,
-                         "intervalMs": m.intervalMs, "inRadial": false, "steps": steps])
+                         "intervalMs": m.intervalMs, "inRadial": m.isRadial, "steps": steps])
         }
         let ok = send(["cmd": "sync", "id": nextId(), "points": pArr, "macros": mArr])
         if !ok {
@@ -507,27 +507,42 @@ final class RemoteClient: ObservableObject {
             logLine("还没连上，发不出去")
             return
         }
-        logLine("联动「\(m.name)」开始，共 \(m.steps.count) 步")
-        queue.async { [weak self] in
-            guard let self = self else { return }
-            for (i, s) in m.steps.enumerated() {
-                if i > 0 {
-                    Thread.sleep(forTimeInterval: Double(max(m.intervalMs, 200)) / 1000.0)
-                }
-                let id = self.nextId()
-                var obj: [String: Any]
-                switch s.type {
-                case "swipe":
-                    obj = ["cmd": "swipe", "x1": s.x, "y1": s.y, "x2": s.x2, "y2": s.y2,
-                           "dur": s.dur, "id": id]
-                case "home", "back", "recents", "unlock":
-                    obj = ["cmd": s.type, "id": id]
-                default:
-                    obj = ["cmd": s.type, "x": s.x, "y": s.y, "dur": s.dur, "id": id]
-                }
-                self.send(obj)
-                self.logLine("联动第 \(i + 1) 步 \(s.label.isEmpty ? s.type : s.label)")
+        guard !m.steps.isEmpty else {
+            logLine("这个联动还没有步骤")
+            return
+        }
+        // 和安卓控制端一致：整条打包一次发走，中间插 delay，节奏由被控端自己掐
+        var arr: [[String: Any]] = []
+        for (i, s) in m.steps.enumerated() {
+            if i > 0 { arr.append(["cmd": "delay", "ms": m.intervalMs]) }
+            switch s.type {
+            case "swipe":
+                arr.append(["cmd": "swipe", "x1": s.x, "y1": s.y, "x2": s.x2, "y2": s.y2,
+                            "dur": s.dur])
+            case "home", "back", "recents", "unlock":
+                arr.append(["cmd": s.type])
+            default:
+                arr.append(["cmd": s.type, "x": s.x, "y": s.y, "dur": s.dur])
             }
+        }
+        let secs = Double(m.intervalMs) / 1000.0
+        let secText = secs == secs.rounded() ? "\(Int(secs))" : String(format: "%.1f", secs)
+        logLine("联动「\(m.name)」下发：\(m.steps.count) 步，间隔 \(secText) 秒")
+        let ok = send(["cmd": "macro", "id": nextId(), "steps": arr])
+        if !ok {
+            logLine("联动发送失败，连接可能已断开")
+            return
+        }
+        for (i, s) in m.steps.enumerated() {
+            let detail: String
+            if ["home", "back", "recents", "unlock"].contains(s.type) {
+                detail = s.type
+            } else if s.type == "swipe" {
+                detail = String(format: "%.2f,%.2f→%.2f,%.2f", s.x, s.y, s.x2, s.y2)
+            } else {
+                detail = String(format: "%.2f,%.2f", s.x, s.y)
+            }
+            logLine("  第 \(i + 1) 步 \(s.label.isEmpty ? s.type : s.label) (\(detail))")
         }
     }
 

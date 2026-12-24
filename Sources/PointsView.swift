@@ -335,7 +335,7 @@ struct MacroEditor: View {
                 }
 
                 Section(header: Text("间隔")) {
-                    Stepper(value: $interval, in: 0.2...10, step: 0.5) {
+                    Stepper(value: $interval, in: 1...10, step: 0.5) {
                         Text("每步间隔 \(Double(interval), specifier: "%.1f") 秒")
                     }
                 }
@@ -448,7 +448,7 @@ struct MacroEditor: View {
             if let m = original {
                 name = m.name
                 slot = m.slotUp
-                interval = max(0.2, Double(m.intervalMs) / 1000.0)
+                interval = min(10, max(1, Double(m.intervalMs) / 1000.0))
                 steps = m.steps
             }
         }
@@ -478,6 +478,7 @@ struct MacroEditor: View {
                       name: name.isEmpty ? "联动" : name,
                       slot: slot.isEmpty ? nil : slot,
                       intervalMs: Int(interval * 1000),
+                      inRadial: original?.inRadial,
                       steps: steps)
         onSave(m)
         presentationMode.wrappedValue.dismiss()

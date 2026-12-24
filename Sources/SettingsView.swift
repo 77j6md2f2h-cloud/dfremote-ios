@@ -392,29 +392,42 @@ struct SettingsView: View {
                     .foregroundColor(Theme.sub)
             } else {
                 ForEach(macros) { m in
-                    Button {
-                        editingMacro = m
-                    } label: {
-                        HStack {
-                            Text((m.slotUp.isEmpty ? "" : "[\(m.slotUp)] ") + m.name)
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(Theme.pillText)
-                            Spacer()
-                            Text("\(m.steps.count) 步 · 间隔 \(Double(m.intervalMs) / 1000, specifier: "%.1f") 秒")
-                                .font(.system(size: 11))
-                                .foregroundColor(Theme.sub)
+                    HStack(spacing: 8) {
+                        Button {
+                            editingMacro = m
+                        } label: {
+                            HStack {
+                                Text((m.slotUp.isEmpty ? "" : "[\(m.slotUp)] ") + m.name)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundColor(Theme.pillText)
+                                Spacer()
+                                Text("\(m.steps.count) 步 · 间隔 \(Double(m.intervalMs) / 1000, specifier: "%.1f") 秒")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(Theme.sub)
+                            }
+                            .padding(.horizontal, 10)
+                            .frame(height: 42)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.pillBg))
                         }
-                        .padding(.horizontal, 10)
-                        .frame(height: 42)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.pillBg))
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("编辑步骤") { editingMacro = m }
-                        Button("立即执行") { client.playMacro(m) }
-                        Button("删除", role: .destructive) {
-                            removeMacro(m)
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("立即执行") { client.playMacro(m) }
+                            Button("编辑") { editingMacro = m }
+                            Button("删除", role: .destructive) { removeMacro(m) }
                         }
+
+                        Button {
+                            toggleRadial(m)
+                        } label: {
+                            Text(m.isRadial ? "悬浮 ✓" : "悬浮")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(m.isRadial ? Theme.greenDeep : Theme.sub)
+                                .padding(.horizontal, 9)
+                                .frame(height: 30)
+                                .background(RoundedRectangle(cornerRadius: 8)
+                                    .fill(m.isRadial ? Theme.green.opacity(0.16) : Theme.pillBg))
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -436,6 +449,14 @@ struct SettingsView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private func toggleRadial(_ m: Macro) {
+        var list = macros
+        guard let i = list.firstIndex(where: { $0.id == m.id }) else { return }
+        list[i].inRadial = !list[i].isRadial
+        macros = list
+        Store.shared.macros = list
     }
 
     private func syncAll() {

@@ -36,9 +36,12 @@ struct Macro: Codable, Identifiable, Equatable {
     /// 号码牌 A~H：微信发这个字母就执行这条联动；留空 = 不占号
     var slot: String? = nil
     var intervalMs: Int = 2000
+    /// 是否占被控端悬浮盘的一个位置（安卓控制端同一字段）
+    var inRadial: Bool? = nil
     var steps: [MacroStep] = []
 
     var slotUp: String { (slot ?? "").uppercased() }
+    var isRadial: Bool { inRadial ?? false }
 }
 
 // MARK: - 连接串
