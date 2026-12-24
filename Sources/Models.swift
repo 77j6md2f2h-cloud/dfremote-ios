@@ -33,8 +33,12 @@ struct MacroStep: Codable, Equatable {
 struct Macro: Codable, Identifiable, Equatable {
     var id: UUID = UUID()
     var name: String = "联动"
+    /// 号码牌 A~H：微信发这个字母就执行这条联动；留空 = 不占号
+    var slot: String? = nil
     var intervalMs: Int = 2000
     var steps: [MacroStep] = []
+
+    var slotUp: String { (slot ?? "").uppercased() }
 }
 
 // MARK: - 连接串

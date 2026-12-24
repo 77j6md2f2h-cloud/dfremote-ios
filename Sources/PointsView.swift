@@ -289,10 +289,13 @@ struct PointEditor: View {
 struct MacroEditor: View {
     var original: Macro? = nil
     let points: [Point]
+    /// 别的联动已经占掉的号码牌（大写），避免重复
+    var takenSlots: [String] = []
     let onSave: (Macro) -> Void
 
     @Environment(\.presentationMode) private var presentationMode
     @State private var name = "联动"
+    @State private var slot = ""
     @State private var interval = 2.0
     @State private var steps: [MacroStep] = []
     @State private var loaded = false
@@ -321,6 +324,16 @@ struct MacroEditor: View {
                 Section(header: Text("名称")) {
                     TextField("联动名", text: $name)
                 }
+                Section(header: Text("号码牌"), footer: Text(slotNote)) {
+                    TextField("留空 = 不占号", text: $slot)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .onChange(of: slot) { v in
+                            let clean = String(v.uppercased().filter { $0 >= "A" && $0 <= "H" }.prefix(1))
+                            if clean != v { slot = clean }
+                        }
+                }
+
                 Section(header: Text("间隔")) {
                     Stepper(value: $interval, in: 0.2...10, step: 0.5) {
                         Text("每步间隔 \(Double(interval), specifier: "%.1f") 秒")
@@ -425,7 +438,7 @@ struct MacroEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") { save() }
-                        .disabled(steps.isEmpty)
+                        .disabled(steps.isEmpty || slotConflict)
                 }
             }
         }
@@ -434,11 +447,21 @@ struct MacroEditor: View {
             loaded = true
             if let m = original {
                 name = m.name
+                slot = m.slotUp
                 interval = max(0.2, Double(m.intervalMs) / 1000.0)
                 steps = m.steps
             }
         }
     }
+
+    /// 号码牌说明：冲突了就红字提示，并挡住保存
+    private var slotNote: String {
+        if slot.isEmpty { return "A~H 一个字母。微信发这个字母就执行这条联动，留空则不占号。" }
+        if takenSlots.contains(slot) { return "号码牌 \(slot) 已经被别的联动占用了，换一个。" }
+        return "微信发 \(slot) 会执行这条联动。"
+    }
+
+    private var slotConflict: Bool { !slot.isEmpty && takenSlots.contains(slot) }
 
     private func moveUp(_ i: Int) {
         guard i > 0, i < steps.count else { return }
@@ -453,6 +476,7 @@ struct MacroEditor: View {
     private func save() {
         let m = Macro(id: original?.id ?? UUID(),
                       name: name.isEmpty ? "联动" : name,
+                      slot: slot.isEmpty ? nil : slot,
                       intervalMs: Int(interval * 1000),
                       steps: steps)
         onSave(m)

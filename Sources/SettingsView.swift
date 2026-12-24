@@ -27,11 +27,10 @@ struct SettingsView: View {
             VStack(spacing: 8) {
                 card("conn", "连接", connSummary) { connBody }
                 card("sms", "短信", smsSummary) { SmsCard(client: client) }
-                card("wx", "微信指令", wxSummary) { WxCard(client: client) }
+                card("macro", "联动 · 微信指令", macroSummary) { macroAndWxBody }
                 card("wifi", "被控端 Wi-Fi", wifiSummary) { wifiBody }
                 card("points", "我的点位", "\(points.count) 个") { pointsBody }
                 card("actions", "系统动作", nil) { actionsBody }
-                card("macro", "联动", "\(macros.count) 个") { macroBody }
                 card("log", "日志", "最近 \(client.logLines.count) 条") { logBody }
                 Spacer(minLength: 24)
             }
@@ -184,6 +183,15 @@ struct SettingsView: View {
     }
 
     // MARK: 短信
+
+    private var macroSummary: String {
+        let wx = Store.shared.wxToken.isEmpty ? "微信未设" : "微信已设"
+        return "\(macros.count) 个联动 · \(wx)"
+    }
+
+    private var takenSlots: [String] {
+        macros.compactMap { $0.slotUp.isEmpty ? nil : $0.slotUp }
+    }
 
     private var wxSummary: String {
         let tk = Store.shared.wxToken
@@ -357,7 +365,17 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: 联动
+    // MARK: 联动 + 微信指令（同一块）
+
+    private var macroAndWxBody: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            WxCard(client: client)
+
+            Divider().background(Theme.stroke)
+
+            macroBody
+        }
+    }
 
     private var macroBody: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -369,7 +387,7 @@ struct SettingsView: View {
                     .foregroundColor(Theme.pillText)
             }
             if macros.isEmpty {
-                Text("还没有联动。新建一个，把几个点位串起来自动连按。")
+                Text("还没有联动。新建一个，把几个点位串起来自动连按；填了号码牌，微信发这个字母就能触发。")
                     .font(.system(size: 11.5))
                     .foregroundColor(Theme.sub)
             } else {
@@ -378,7 +396,7 @@ struct SettingsView: View {
                         editingMacro = m
                     } label: {
                         HStack {
-                            Text(m.name)
+                            Text((m.slotUp.isEmpty ? "" : "[\(m.slotUp)] ") + m.name)
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundColor(Theme.pillText)
                             Spacer()
@@ -400,7 +418,32 @@ struct SettingsView: View {
                     }
                 }
             }
+
+            Text("号码牌只为被控端服务：下面的「同步到被控端」会把点位和联动整份推过去，之后微信发 A~H 才找得到它们。")
+                .font(.system(size: 11))
+                .foregroundColor(Theme.sub)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button {
+                syncAll()
+            } label: {
+                Text("同步点位与联动到被控端")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.greenDeep))
+            }
+            .buttonStyle(.plain)
         }
+    }
+
+    private func syncAll() {
+        guard client.connected else {
+            client.logLine("还没连上，先连上再同步")
+            return
+        }
+        client.syncToCtl(points: points, macros: macros)
     }
 
     // MARK: 日志

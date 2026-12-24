@@ -437,6 +437,37 @@ final class RemoteClient: ObservableObject {
         }
     }
 
+    /// 把点位和联动（含号码牌）整份推到被控端保存，之后微信发 A~H 才能触发
+    @discardableResult
+    func syncToCtl(points: [Point], macros: [Macro]) -> Bool {
+        var pArr: [[String: Any]] = []
+        for (i, p) in points.enumerated() {
+            pArr.append(["id": i + 1, "name": p.name, "type": p.type,
+                         "x": p.x, "y": p.y, "x2": p.x2, "y2": p.y2,
+                         "dur": p.dur, "inRadial": p.inRadial])
+        }
+        var mArr: [[String: Any]] = []
+        for (i, m) in macros.enumerated() {
+            var steps: [[String: Any]] = []
+            for st in m.steps {
+                steps.append(["label": st.label, "type": st.type,
+                              "x": st.x, "y": st.y, "x2": st.x2, "y2": st.y2,
+                              "dur": st.dur])
+            }
+            mArr.append(["id": i + 1, "name": m.name, "slot": m.slotUp,
+                         "intervalMs": m.intervalMs, "inRadial": false, "steps": steps])
+        }
+        let ok = send(["cmd": "sync", "id": nextId(), "points": pArr, "macros": mArr])
+        if !ok {
+            logLine("同步失败：还没连上被控端")
+            return false
+        }
+        let slots = macros.map { $0.slotUp }.filter { !$0.isEmpty }
+        logLine("已下发同步：\(points.count) 个点位、\(macros.count) 个联动" +
+                (slots.isEmpty ? "（没有号码牌）" : "，号码牌 \(slots.joined(separator: " "))"))
+        return true
+    }
+
     func unlock() {
         if !send(["cmd": "unlock", "id": nextId()]) { logLine("还没连上，发不出去") }
     }
