@@ -78,7 +78,11 @@ struct SmsCard: View {
                 .buttonStyle(GreenButtonStyle())
                 .padding(.top, 2)
         }
+        .onAppear { fillFromRemoteIfEmpty() }
         .onChange(of: client.remoteSmsToken) { _ in
+            fillFromRemoteIfEmpty()
+        }
+        .onChange(of: client.remoteSmsNumbers) { _ in
             fillFromRemoteIfEmpty()
         }
     }
