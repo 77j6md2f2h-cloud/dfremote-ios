@@ -275,17 +275,8 @@ struct SettingsView: View {
 
     private var pointsBody: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button {
-                isNewPoint = true
-                editing = Point()
-            } label: {
-                Text("＋ 添加点位")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Theme.pillText)
-            }
-
             if points.isEmpty {
-                Text("还没有点位。可以点上面「＋ 添加点位」手填 0~1 坐标，也可以回「开始」页开「取点」，直接在画面上点或拖一下就存一个。")
+                Text("还没有点位。回「开始」页开「取点」，直接在画面上点或拖一下就存一个。")
                     .font(.system(size: 11.5))
                     .foregroundColor(Theme.sub)
                     .fixedSize(horizontal: false, vertical: true)
@@ -415,19 +406,6 @@ struct SettingsView: View {
                             Button("编辑") { editingMacro = m }
                             Button("删除", role: .destructive) { removeMacro(m) }
                         }
-
-                        Button {
-                            toggleRadial(m)
-                        } label: {
-                            Text(m.isRadial ? "悬浮 ✓" : "悬浮")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(m.isRadial ? Theme.greenDeep : Theme.sub)
-                                .padding(.horizontal, 9)
-                                .frame(height: 30)
-                                .background(RoundedRectangle(cornerRadius: 8)
-                                    .fill(m.isRadial ? Theme.green.opacity(0.16) : Theme.pillBg))
-                        }
-                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -449,14 +427,6 @@ struct SettingsView: View {
             }
             .buttonStyle(.plain)
         }
-    }
-
-    private func toggleRadial(_ m: Macro) {
-        var list = macros
-        guard let i = list.firstIndex(where: { $0.id == m.id }) else { return }
-        list[i].inRadial = !list[i].isRadial
-        macros = list
-        Store.shared.macros = list
     }
 
     private func syncAll() {

@@ -65,18 +65,10 @@ struct PointsView: View {
             HStack {
                 SectionTitle(text: "我的点位")
                 Spacer()
-                Button {
-                    isNew = true
-                    editing = Point()
-                } label: {
-                    Text("＋ 添加")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(Theme.pillText)
-                }
             }
 
             if points.isEmpty {
-                Text("还没有点位。可以点下面的「＋ 添加」手填 0~1 坐标，也可以回「开始」页开「取点」，直接在画面上点或拖一下就存一个点位。")
+                Text("还没有点位。回「开始」页开「取点」，直接在画面上点或拖一下就存一个点位。")
                     .font(.system(size: 11.5))
                     .foregroundColor(Theme.sub)
             } else {
