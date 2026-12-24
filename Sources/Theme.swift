@@ -7,6 +7,8 @@ enum Theme {
     static let sub = Color(red: 0.52, green: 0.57, blue: 0.55)
     static let stroke = Color(red: 0.85, green: 0.91, blue: 0.86)
     static let pillBg = Color(red: 0.92, green: 0.96, blue: 0.93)
+    static let red = Color(red: 0.72, green: 0.24, blue: 0.22)
+    static let orange = Color(red: 0.80, green: 0.52, blue: 0.10)
     static let pillText = Color(red: 0.12, green: 0.48, blue: 0.29)
 }
 

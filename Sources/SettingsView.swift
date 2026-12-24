@@ -27,6 +27,7 @@ struct SettingsView: View {
             VStack(spacing: 8) {
                 card("conn", "连接", connSummary) { connBody }
                 card("sms", "短信", smsSummary) { SmsCard(client: client) }
+                card("wx", "微信", wxSummary) { WxCard(client: client) }
                 card("wifi", "被控端 Wi-Fi", wifiSummary) { wifiBody }
                 card("points", "我的点位", "\(points.count) 个") { pointsBody }
                 card("actions", "系统动作", nil) { actionsBody }
@@ -183,6 +184,14 @@ struct SettingsView: View {
     }
 
     // MARK: 短信
+
+    private var wxSummary: String {
+        let tk = Store.shared.wxToken
+        let who = Store.shared.wxSender
+        if tk.isEmpty { return "未设置" }
+        return "长口令 " + String(repeating: "•", count: max(3, tk.count))
+            + "、只认 " + (who.isEmpty ? "任何人" : who)
+    }
 
     private var smsSummary: String {
         let tk = client.remoteSmsToken ?? ""

@@ -27,6 +27,22 @@ final class Store {
         set { d.set(newValue, forKey: "sms_numbers") }
     }
 
+    /// 微信指令：长口令 / 短口令 / 只认谁，和被控端同步的是同一份
+    var wxToken: String {
+        get { d.string(forKey: "wx_token") ?? "" }
+        set { d.set(newValue, forKey: "wx_token") }
+    }
+
+    var wxShort: String {
+        get { d.string(forKey: "wx_short") ?? "" }
+        set { d.set(newValue, forKey: "wx_short") }
+    }
+
+    var wxSender: String {
+        get { d.string(forKey: "wx_sender") ?? "" }
+        set { d.set(newValue, forKey: "wx_sender") }
+    }
+
     var lastPayload: String {
         get { d.string(forKey: "last_payload") ?? "" }
         set { d.set(newValue, forKey: "last_payload") }

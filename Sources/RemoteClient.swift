@@ -19,6 +19,14 @@ final class RemoteClient: ObservableObject {
     @Published private(set) var captureOK = true
     /// 同步短信配置的结果说明，显示在短信卡片状态行
     @Published private(set) var smsAckNote = ""
+    /// 「同步微信指令」的回执说明
+    @Published private(set) var wxAckNote = ""
+    /// 被控端现有的微信口令（只用于首次回填）
+    @Published private(set) var remoteWxToken = ""
+    @Published private(set) var remoteWxShort = ""
+    @Published private(set) var remoteWxSender = ""
+    @Published private(set) var remoteWxAccess = false
+    private var wxPendingId = -1
     /// 被控端当前存的短信配置（连上后自动拉一次）
     @Published private(set) var remoteSmsToken: String?
     @Published private(set) var remoteSmsNumbers: [String]?
@@ -167,6 +175,7 @@ final class RemoteClient: ObservableObject {
                 logLine("已连上 \(shown)，配对码核对通过")
                 startBeat()
                 smsGet()
+                wxGet()
             } else {
                 logLine("被控端拒绝了：\((obj["msg"] as? String) ?? "配对码不对")")
                 disconnect()
@@ -194,12 +203,34 @@ final class RemoteClient: ObservableObject {
                 }
                 break
             }
+            if let wid = obj["id"] as? Int, wid == wxPendingId {
+                wxPendingId = -1
+                let note = ok ? "✓ 被控端已保存微信口令" : "✗ 被控端拒绝：长口令 3~8 位、短口令 3 位数字"
+                DispatchQueue.main.async { self.wxAckNote = note }
+                logLine(note)
+                break
+            }
             logLine(ok ? "✓ 指令执行成功" : "✗ 执行失败（无障碍没开，或被系统拒绝）")
             if let hold = obj["hold"] as? Bool {
                 setWifi(hold, remain: (obj["remain"] as? Int) ?? 0)
             }
             if let cap = obj["capture"] as? Bool { setCapture(cap) }
             if let msg = obj["msg"] as? String, !msg.isEmpty { logLine(msg) }
+        case "wxinfo":
+            let tk = (obj["token"] as? String) ?? ""
+            let sc = (obj["short"] as? String) ?? ""
+            let who = (obj["sender"] as? String) ?? ""
+            let access = (obj["access"] as? Bool) ?? false
+            DispatchQueue.main.async {
+                self.remoteWxToken = tk
+                self.remoteWxShort = sc
+                self.remoteWxSender = who
+                self.remoteWxAccess = access
+            }
+            logLine("被控端现有微信口令：长 " + (tk.isEmpty ? "未设置" : "\(tk.count) 位") +
+                    "、短 " + (sc.isEmpty ? "未设置" : sc) +
+                    "、只认 " + (who.isEmpty ? "任何人" : who) +
+                    (access ? "、通知使用权已给" : "、通知使用权没给"))
         case "smsinfo":
             let tk = (obj["token"] as? String) ?? ""
             let arr = (obj["numbers"] as? [String]) ?? []
@@ -367,6 +398,36 @@ final class RemoteClient: ObservableObject {
         DispatchQueue.main.async { self.smsAckNote = "已发给被控端，等确认…" }
         logLine("已下发短信指令：口令 \(token)、号码 \(arr.count) 个")
         return true
+    }
+
+    /// 把微信口令同步到被控端
+    @discardableResult
+    func wxSet(token: String, short: String, sender: String) -> Bool {
+        let id = nextId()
+        wxPendingId = id
+        let ok = send([
+            "cmd": "wxset",
+            "id": id,
+            "token": token,
+            "short": short,
+            "sender": sender
+        ])
+        if !ok {
+            wxPendingId = -1
+            DispatchQueue.main.async { self.wxAckNote = "✗ 发送失败：先连上被控端" }
+            logLine("同步微信指令失败：还没连上")
+            return false
+        }
+        DispatchQueue.main.async { self.wxAckNote = "已发给被控端，等确认…" }
+        logLine("已下发微信指令：长口令 \(token)、短口令 \(short)、只认 \(sender.isEmpty ? "任何人" : sender)")
+        return true
+    }
+
+    /// 读被控端现在存的口令
+    func wxGet() {
+        if send(["cmd": "wxget", "id": nextId()]) {
+            logLine("正在读取被控端的微信口令…")
+        }
     }
 
     /// 问一下被控端现在存的是什么
