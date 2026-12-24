@@ -23,6 +23,8 @@ final class RemoteClient: ObservableObject {
     @Published private(set) var remoteSmsToken: String?
     @Published private(set) var remoteSmsNumbers: [String]?
     @Published var image: UIImage?
+    /// 每收到一帧就 +1，界面上用来判断画面有没有在动
+    @Published private(set) var frameSeq = 0
     @Published var logLines: [String] = []
 
     private let queue = DispatchQueue(label: "dfremote.net")
@@ -245,7 +247,10 @@ final class RemoteClient: ObservableObject {
                 logLine("画面解码失败")
                 return
             }
-            DispatchQueue.main.async { self.image = img }
+            DispatchQueue.main.async {
+                self.image = img
+                self.frameSeq += 1
+            }
             if !b.auto && !b.preview {
                 logLine("画面已收齐 \(Int(img.size.width))×\(Int(img.size.height))")
             }

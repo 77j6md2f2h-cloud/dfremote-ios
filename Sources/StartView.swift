@@ -20,6 +20,9 @@ struct StartView: View {
     @State private var mark: (Double, Double)? = nil
     /// 取点确认面板
     @State private var editingPick: Point? = nil
+    /// 连续几次要帧都没回来（用来一次性提示原因）
+    @State private var missFrames = 0
+    @State private var warnedNoFrame = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -52,6 +55,23 @@ struct StartView: View {
             // 自动刷新：页面可见 + App 在前台 + 已连接 + 没在取点
             guard live, scenePhase == .active, client.connected, !pickMode else { return }
             client.shot(preview: true)
+            missFrames += 1
+            if missFrames >= 3 && client.image == nil && !warnedNoFrame {
+                warnedNoFrame = true
+                say("被控端没回画面：去被控端点「本机授权」看截屏权限")
+                client.logLine("连着但一直没收到画面：被控端可能没给截屏权限（root 或投屏授权），也可能屏幕锁着")
+            }
+        }
+        .onChange(of: client.connected) { on in
+            if on {
+                missFrames = 0
+                warnedNoFrame = false
+                client.shot(preview: true)
+            }
+        }
+        .onChange(of: client.frameSeq) { _ in
+            missFrames = 0
+            warnedNoFrame = false
         }
     }
 
@@ -139,10 +159,11 @@ struct StartView: View {
                     VStack(spacing: 6) {
                         Text("还没有画面")
                             .font(.system(size: 13))
-                            .foregroundColor(.white.opacity(0.65))
-                        Text("连上后自动刷新")
-                            .font(.system(size: 11))
-                            .foregroundColor(.white.opacity(0.4))
+                            .foregroundColor(.white.opacity(0.75))
+                        Text("已连上就每 3 秒自动要一帧\n一直没有：查被控端截屏权限")
+                            .font(.system(size: 10))
+                            .multilineTextAlignment(.center)
+                            .foregroundColor(.white.opacity(0.45))
                     }
                     .padding(8)
                 }
@@ -199,11 +220,11 @@ struct StartView: View {
     // MARK: 手势判定
 
     private func handle(from: CGPoint, to: CGPoint, dist: CGFloat, heldMs: Int, box: CGSize) {
-        guard client.image != nil else {
-            if pickMode { say("先拿到画面再取点：稍等自动刷新，或去「设置」里抓一张") }
-            return
-        }
         if pickMode {
+            guard client.image != nil else {
+                say("先拿到画面再取点：稍等自动刷新，或去「设置」里抓一张")
+                return
+            }
             guard let a = norm(from, box) else {
                 say("起点在画面外面了")
                 return
@@ -242,7 +263,8 @@ struct StartView: View {
 
     /// 图片按 fit 显示后，在 box 里占的实际位置（要扣掉黑边）
     private func imageRect(_ box: CGSize) -> (w: CGFloat, h: CGFloat, ox: CGFloat, oy: CGFloat)? {
-        guard let img = client.image else { return nil }
+        // 没有画面时按整块区域换算：滑动/点击照样能发，只是位置按整块估
+        guard let img = client.image else { return (box.width, box.height, 0, 0) }
         let ia = img.size.width / max(img.size.height, 1)
         let ba = box.width / max(box.height, 1)
         var w = box.width
