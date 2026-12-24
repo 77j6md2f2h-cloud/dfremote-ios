@@ -313,123 +313,179 @@ struct MacroEditor: View {
             SysAct(title: "右滑 →") { MacroStep(label: "右滑", type: "swipe", x: 0.16, y: 0.5, x2: 0.82, y2: 0.5, dur: 260) },
             SysAct(title: "⌂ 主屏") { MacroStep(label: "主屏", type: "home") },
             SysAct(title: "↩ 返回") { MacroStep(label: "返回", type: "back") },
-            SysAct(title: "▢ 最近") { MacroStep(label: "最近", type: "recents") },
-            SysAct(title: "唤醒解锁") { MacroStep(label: "唤醒解锁", type: "unlock") }
+            SysAct(title: "▢ 最近") { MacroStep(label: "最近", type: "recents") }
         ]
     }
 
+    private let chipCols = Array(repeating: GridItem(.flexible(), spacing: 4), count: 4)
+
     var body: some View {
         NavigationView {
-            Form {
-                Section(header: Text("名称")) {
-                    TextField("联动名", text: $name)
-                }
-                Section(header: Text("号码牌"), footer: Text(slotNote)) {
-                    TextField("留空 = 不占号", text: $slot)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .onChange(of: slot) { v in
-                            let clean = String(v.uppercased().filter { $0 >= "A" && $0 <= "H" }.prefix(1))
-                            if clean != v { slot = clean }
+            VStack(spacing: 0) {
+                Text("步骤 · 按顺序执行")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.sub)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
+
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if steps.isEmpty {
+                            Text("还没有步骤。下面点动作或点位，就按点的顺序排进来。")
+                                .font(.system(size: 12))
+                                .foregroundColor(Theme.sub)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 4)
+                        } else {
+                            ForEach(Array(steps.enumerated()), id: \.offset) { idx, st in
+                                HStack(spacing: 3) {
+                                    Text("\(idx + 1). \(st.label.isEmpty ? st.type : st.label)")
+                                        .font(.system(size: 12))
+                                        .foregroundColor(Color(red: 0.11, green: 0.13, blue: 0.11))
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Button(action: { moveUp(idx) }) {
+                                        Image(systemName: "chevron.up")
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundColor(idx == 0 ? Theme.stroke : Theme.pillText)
+                                            .frame(width: 30, height: 28)
+                                            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.pillBg))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(idx == 0)
+                                    Button(action: { moveDown(idx) }) {
+                                        Image(systemName: "chevron.down")
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundColor(idx == steps.count - 1 ? Theme.stroke : Theme.pillText)
+                                            .frame(width: 30, height: 28)
+                                            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.pillBg))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(idx == steps.count - 1)
+                                    Button(action: { steps.remove(at: idx) }) {
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundColor(Color(red: 0.70, green: 0.15, blue: 0.12))
+                                            .frame(width: 30, height: 28)
+                                            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.pillBg))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .frame(height: 30)
+                                if idx < steps.count - 1 {
+                                    Divider().background(Theme.stroke)
+                                }
+                            }
                         }
-                }
-
-                Section(header: Text("间隔")) {
-                    Stepper(value: $interval, in: 1...10, step: 0.5) {
-                        Text("每步间隔 \(Double(interval), specifier: "%.1f") 秒")
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 2)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                Section(header: Text("系统动作（点一下加到末尾）")) {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                Divider()
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .bottom, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("联动名称").font(.system(size: 10)).foregroundColor(Theme.sub)
+                            TextField("联动名", text: $name)
+                                .font(.system(size: 14))
+                                .textFieldStyle(.roundedBorder)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("号码牌 A~H").font(.system(size: 10)).foregroundColor(Theme.sub)
+                            TextField("", text: $slot)
+                                .font(.system(size: 14))
+                                .textFieldStyle(.roundedBorder)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .onChange(of: slot) { v in
+                                    let clean = String(v.uppercased().filter { $0 >= "A" && $0 <= "H" }.prefix(1))
+                                    if clean != v { slot = clean }
+                                }
+                        }
+                        .frame(width: 74)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("间隔（秒）").font(.system(size: 10)).foregroundColor(Theme.sub)
+                            HStack(spacing: 4) {
+                                Button(action: { interval = min(10, max(1, interval - 0.5)) }) {
+                                    Text("−").font(.system(size: 16))
+                                        .foregroundColor(Theme.pillText)
+                                        .frame(width: 34, height: 32)
+                                        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
+                                }
+                                .buttonStyle(.plain)
+                                Text(String(format: "%.1f", interval))
+                                    .font(.system(size: 13))
+                                    .foregroundColor(Color(red: 0.11, green: 0.13, blue: 0.11))
+                                    .frame(maxWidth: .infinity, minHeight: 32)
+                                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemBackground)))
+                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+                                Button(action: { interval = min(10, max(1, interval + 0.5)) }) {
+                                    Text("+").font(.system(size: 16))
+                                        .foregroundColor(Theme.pillText)
+                                        .frame(width: 34, height: 32)
+                                        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .frame(width: 118)
+                    }
+
+                    if slotConflict {
+                        Text(slotNote)
+                            .font(.system(size: 10))
+                            .foregroundColor(Color(red: 0.70, green: 0.15, blue: 0.12))
+                    }
+
+                    Text("系统动作 · 点一下加到最后")
+                        .font(.system(size: 11)).foregroundColor(Theme.sub).padding(.top, 2)
+                    LazyVGrid(columns: chipCols, spacing: 4) {
                         ForEach(sysActs, id: \.title) { act in
-                            Button {
-                                steps.append(act.make())
-                            } label: {
+                            Button { steps.append(act.make()) } label: {
                                 Text(act.title)
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .font(.system(size: 11, weight: .semibold))
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.75)
-                                    .frame(maxWidth: .infinity, minHeight: 34)
-                                    .background(RoundedRectangle(cornerRadius: 17).fill(Theme.pillBg))
+                                    .minimumScaleFactor(0.7)
+                                    .frame(maxWidth: .infinity, minHeight: 30)
+                                    .background(RoundedRectangle(cornerRadius: 7).fill(Theme.pillBg))
                                     .foregroundColor(Theme.pillText)
-                                    .overlay(RoundedRectangle(cornerRadius: 17).stroke(Theme.stroke, lineWidth: 1))
+                                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.stroke, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.vertical, 4)
-                }
 
-                Section(header: Text("我的点位（点一下加到末尾）")) {
-                    if points.isEmpty {
-                        Text("先回「开始」页取一个点位").foregroundColor(Theme.sub)
-                    } else {
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    if !points.isEmpty {
+                        Text("我的点位 · 点一下加到最后")
+                            .font(.system(size: 11)).foregroundColor(Theme.sub).padding(.top, 2)
+                        LazyVGrid(columns: chipCols, spacing: 4) {
                             ForEach(points) { p in
                                 Button {
                                     steps.append(MacroStep(label: p.name, type: p.type, x: p.x, y: p.y,
                                                            x2: p.x2, y2: p.y2, dur: p.dur))
                                 } label: {
                                     Text(p.name)
-                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .font(.system(size: 11, weight: .semibold))
                                         .lineLimit(1)
-                                        .minimumScaleFactor(0.75)
-                                        .frame(maxWidth: .infinity, minHeight: 34)
-                                        .background(RoundedRectangle(cornerRadius: 17).fill(Theme.bg))
+                                        .minimumScaleFactor(0.7)
+                                        .frame(maxWidth: .infinity, minHeight: 30)
+                                        .background(RoundedRectangle(cornerRadius: 7).fill(Color(.systemBackground)))
                                         .foregroundColor(Theme.pillText)
-                                        .overlay(RoundedRectangle(cornerRadius: 17).stroke(Theme.stroke, lineWidth: 1))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                }
-
-                Section(header: Text("步骤（按顺序执行）")) {
-                    if steps.isEmpty {
-                        Text("还没有步骤。上面点动作或点位，就会按点的顺序排进来。")
-                            .font(.system(size: 12))
-                            .foregroundColor(Theme.sub)
-                    } else {
-                        ForEach(Array(steps.enumerated()), id: \.offset) { idx, st in
-                            HStack(spacing: 6) {
-                                Text("\(idx + 1)")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(Theme.sub)
-                                    .frame(width: 18, alignment: .leading)
-                                Text(st.label.isEmpty ? st.type : st.label)
-                                    .font(.system(size: 14))
-                                Spacer()
-                                Button(action: { moveUp(idx) }) {
-                                    Image(systemName: "chevron.up")
-                                        .font(.system(size: 12, weight: .bold))
-                                        .foregroundColor(idx == 0 ? Theme.stroke : Theme.pillText)
-                                        .frame(width: 30, height: 30)
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(idx == 0)
-                                Button(action: { moveDown(idx) }) {
-                                    Image(systemName: "chevron.down")
-                                        .font(.system(size: 12, weight: .bold))
-                                        .foregroundColor(idx == steps.count - 1 ? Theme.stroke : Theme.pillText)
-                                        .frame(width: 30, height: 30)
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(idx == steps.count - 1)
-                                Button(action: { steps.remove(at: idx) }) {
-                                    Image(systemName: "trash")
-                                        .font(.system(size: 12, weight: .bold))
-                                        .foregroundColor(Color(red: 0.85, green: 0.25, blue: 0.25))
-                                        .frame(width: 30, height: 30)
+                                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.stroke, lineWidth: 1))
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
                     }
                 }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 6)
             }
+            .background(Theme.bg.ignoresSafeArea())
             .navigationTitle(original == nil ? "新建联动" : "编辑联动")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
