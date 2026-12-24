@@ -378,14 +378,14 @@ final class RemoteClient: ObservableObject {
         if !send(["cmd": name, "id": nextId()]) { logLine("还没连上，发不出去") }
     }
 
-    /// 把口令和号码同步到被控端。返回是否成功写出去
-    @discardableResult
     /// 本机在口令库里的名字：iOS + 设备名，被控端按它分档
     var devTag: String {
         let n = UIDevice.current.name.trimmingCharacters(in: .whitespaces)
         return n.isEmpty ? "iOS 控制端" : "iOS \(n)"
     }
 
+    /// 把口令和号码同步到被控端。返回是否成功写出去
+    @discardableResult
     func smsSet(token: String, numbers: [String]) -> Bool {
         let arr = numbers.map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
