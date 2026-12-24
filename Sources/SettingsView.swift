@@ -185,8 +185,9 @@ struct SettingsView: View {
     // MARK: 短信
 
     private var smsSummary: String {
-        let tk = client.remoteSmsToken
-        let n = client.remoteSmsNumbers.filter { !$0.isEmpty }.count
+        let tk = client.remoteSmsToken ?? ""
+        let nums = client.remoteSmsNumbers ?? []
+        let n = nums.filter { !$0.isEmpty }.count
         if tk.isEmpty && n == 0 { return "未同步" }
         return tk.isEmpty ? "号码 \(n) 个" : "口令 \(tk) · \(n) 个号码"
     }
