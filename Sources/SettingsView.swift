@@ -27,7 +27,7 @@ struct SettingsView: View {
             VStack(spacing: 8) {
                 card("conn", "连接", connSummary) { connBody }
                 card("sms", "短信", smsSummary) { SmsCard(client: client) }
-                card("wx", "微信", wxSummary) { WxCard(client: client) }
+                card("wx", "微信指令", wxSummary) { WxCard(client: client) }
                 card("wifi", "被控端 Wi-Fi", wifiSummary) { wifiBody }
                 card("points", "我的点位", "\(points.count) 个") { pointsBody }
                 card("actions", "系统动作", nil) { actionsBody }
