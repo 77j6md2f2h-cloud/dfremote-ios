@@ -380,6 +380,12 @@ final class RemoteClient: ObservableObject {
 
     /// 把口令和号码同步到被控端。返回是否成功写出去
     @discardableResult
+    /// 本机在口令库里的名字：iOS + 设备名，被控端按它分档
+    var devTag: String {
+        let n = UIDevice.current.name.trimmingCharacters(in: .whitespaces)
+        return n.isEmpty ? "iOS 控制端" : "iOS \(n)"
+    }
+
     func smsSet(token: String, numbers: [String]) -> Bool {
         let arr = numbers.map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
@@ -387,6 +393,7 @@ final class RemoteClient: ObservableObject {
         let ok = send([
             "cmd": "smsset",
             "id": id,
+            "dev": devTag,
             "token": token,
             "numbers": arr
         ])
@@ -408,6 +415,7 @@ final class RemoteClient: ObservableObject {
         let ok = send([
             "cmd": "wxset",
             "id": id,
+            "dev": devTag,
             "token": token,
             "short": short,
             "sender": sender
@@ -425,14 +433,14 @@ final class RemoteClient: ObservableObject {
 
     /// 读被控端现在存的口令
     func wxGet() {
-        if send(["cmd": "wxget", "id": nextId()]) {
+        if send(["cmd": "wxget", "id": nextId(), "dev": devTag]) {
             logLine("正在读取被控端的微信口令…")
         }
     }
 
     /// 问一下被控端现在存的是什么
     func smsGet() {
-        if send(["cmd": "smsget", "id": nextId()]) {
+        if send(["cmd": "smsget", "id": nextId(), "dev": devTag]) {
             logLine("正在读取被控端的短信配置…")
         }
     }
