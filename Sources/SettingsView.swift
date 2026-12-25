@@ -130,12 +130,7 @@ struct SettingsView: View {
                 .font(.system(size: 11.5))
                 .foregroundColor(Theme.sub)
 
-            TextEditor(text: $text)
-                .font(.system(size: 12, design: .monospaced))
-                .frame(height: 78)
-                .padding(4)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.bg))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+            PayloadEditor(text: $text)
 
             HStack(spacing: 8) {
                 Button("粘贴") { paste() }

@@ -37,17 +37,35 @@ final class RemoteClient: ObservableObject {
 
     private let queue = DispatchQueue(label: "dfremote.net")
     private var conn: NWConnection?
-    private var candidates: [NWConnection] = []
     private var authed = false
     private var connecting = false
     private var code = ""
     private var hostName = ""
     private var buffer = Data()
     private var lastRecv = Date()
-    private var timeout: DispatchWorkItem?
     private var seq = 0
     private let seqLock = NSLock()
     private var shots: [Int: ShotBuf] = [:]
+
+    // 连接层：和安卓一样「多条地址竞速认证」，谁先认证通过用谁
+    private final class Probe {
+        let conn: NWConnection
+        let host: String
+        var buf = Data()
+        init(conn: NWConnection, host: String) {
+            self.conn = conn
+            self.host = host
+        }
+    }
+    private var probes: [Probe] = []
+    private var pendingEndpoints: [(String, UInt16)] = []
+    private var roundTimer: DispatchWorkItem?
+    private var reconnectTimer: DispatchWorkItem?
+    private var roundNo = 0
+    private var manualClose = false
+    private var reconnectTries = 0
+    private var sessionGen = 0
+    private let lastGoodKey = "last_good_host"
 
     private struct ShotBuf {
         var total: Int
@@ -69,37 +87,55 @@ final class RemoteClient: ObservableObject {
     }
 
     func connect(endpoints: [(String, UInt16)], code: String) {
-        disconnect()
+        teardown()
+        reconnectTimer?.cancel()
+        reconnectTimer = nil
+        manualClose = false
+        reconnectTries = 0
         guard !endpoints.isEmpty else {
             logLine("没有可用的地址")
             return
         }
         self.code = code
+        // 上次连上的地址排最前，先试它
+        let good = UserDefaults.standard.string(forKey: lastGoodKey) ?? ""
+        pendingEndpoints = endpoints.sorted { a, b in
+            (a.0 == good ? 0 : 1) < (b.0 == good ? 0 : 1)
+        }
+        roundNo = 0
+        startRound()
+    }
+
+    /// 一轮 = 所有候选地址同时连、各自认证，谁先回 ok 用谁
+    private func startRound() {
+        roundNo += 1
+        roundTimer?.cancel()
+        roundTimer = nil
+        for p in probes { p.conn.cancel() }
+        probes.removeAll()
         authed = false
         connecting = true
         buffer.removeAll()
-        setStatus("正在连接 \(endpoints.count) 个地址…")
-        logLine("正在连接 \(endpoints.count) 个地址…")
 
-        let t = DispatchWorkItem { [weak self] in
-            guard let self = self, self.connecting else { return }
-            self.connecting = false
-            self.logLine("8 秒内没连上：被控端可能没开网络监听，或被防火墙挡了")
-            self.setStatus("连接失败")
-            self.cancelCandidates()
+        let n = pendingEndpoints.count
+        if roundNo == 1 {
+            setStatus("正在连接 \(n) 个地址…")
+            logLine("正在连接 \(n) 个地址…")
+        } else {
+            setStatus("第 \(roundNo) 轮重试…")
+            logLine("第 \(roundNo) 轮重试 \(n) 个地址…")
         }
-        timeout = t
-        queue.asyncAfter(deadline: .now() + 8, execute: t)
 
-        for (host, port) in endpoints {
+        for (host, port) in pendingEndpoints {
             guard let p = NWEndpoint.Port(rawValue: port) else { continue }
             let c = NWConnection(host: NWEndpoint.Host(host), port: p, using: .tcp)
-            candidates.append(c)
+            let probe = Probe(conn: c, host: host)
+            probes.append(probe)
             c.stateUpdateHandler = { [weak self] state in
                 guard let self = self else { return }
                 switch state {
                 case .ready:
-                    self.adopt(c, host: host)
+                    self.authOn(probe)
                 case .failed(let err):
                     self.logLine("地址 \(host) 连不上：\(err.localizedDescription)")
                 default:
@@ -107,45 +143,159 @@ final class RemoteClient: ObservableObject {
                 }
             }
             c.start(queue: queue)
+            // 单条 4 秒：这条没认证成功就丢掉，不拖累别的地址
+            queue.asyncAfter(deadline: .now() + 4) { [weak self] in
+                guard let self = self, !self.authed else { return }
+                probe.conn.cancel()
+            }
+        }
+
+        let t = DispatchWorkItem { [weak self] in self?.roundFailed() }
+        roundTimer = t
+        queue.asyncAfter(deadline: .now() + 5, execute: t)
+    }
+
+    /// 连上了就立刻发配对码，不等别的地址
+    private func authOn(_ probe: Probe) {
+        guard !authed else {
+            probe.conn.cancel()
+            return
+        }
+        if !sendRaw(probe.conn, ["cmd": "auth", "code": code]) {
+            probe.conn.cancel()
+            return
+        }
+        readAuth(probe)
+    }
+
+    private func readAuth(_ probe: Probe) {
+        probe.conn.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [weak self] data, _, complete, error in
+            guard let self = self else { return }
+            if let d = data, !d.isEmpty {
+                probe.buf.append(d)
+                while let idx = probe.buf.firstIndex(of: 0x0A) {
+                    let line = Data(probe.buf.prefix(upTo: idx))
+                    probe.buf.removeSubrange(probe.buf.startIndex...idx)
+                    guard !line.isEmpty else { continue }
+                    guard let obj = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
+                    guard (obj["cmd"] as? String) == "auth" else { continue }
+                    if (obj["ok"] as? Bool) == true {
+                        self.win(probe)
+                    } else {
+                        // 配对码不对，换哪条地址都一样，直接停
+                        self.logLine("被控端拒绝了：\((obj["msg"] as? String) ?? "配对码不对")")
+                        self.teardown()
+                        self.setConnected(false)
+                        self.setStatus("连接失败")
+                    }
+                    return
+                }
+            }
+            if error != nil || complete {
+                probe.conn.cancel()
+                return
+            }
+            if self.authed { return }
+            self.readAuth(probe)
         }
     }
 
-    /// 第一个 ready 的连接胜出，其余立刻关掉
-    private func adopt(_ c: NWConnection, host: String) {
-        guard conn == nil else {
-            c.cancel()
+    /// 第一个认证通过的地址胜出，其余立刻关掉
+    private func win(_ probe: Probe) {
+        guard conn == nil, !authed else {
+            probe.conn.cancel()
+            return
+        }
+        authed = true
+        connecting = false
+        roundNo = 0
+        reconnectTries = 0
+        roundTimer?.cancel()
+        roundTimer = nil
+        conn = probe.conn
+        hostName = probe.host
+        UserDefaults.standard.set(probe.host, forKey: lastGoodKey)
+        for p in probes where p !== probe { p.conn.cancel() }
+        probes.removeAll()
+
+        // 认证回执后面可能已经跟了数据，接过来
+        buffer = probe.buf
+        probe.buf.removeAll()
+
+        let shown = hostName
+        DispatchQueue.main.async { self.hostText = shown }
+        setConnected(true)
+        logLine("已连上 \(shown)，配对码核对通过")
+        drain()
+        sessionGen += 1
+        receiveLoop(probe.conn, gen: sessionGen)
+        startBeat(gen: sessionGen)
+        smsGet()
+        wxGet()
+    }
+
+    /// 这一轮没戏：没连上就再来一轮，最多 3 轮
+    private func roundFailed() {
+        guard !authed else { return }
+        for p in probes { p.conn.cancel() }
+        probes.removeAll()
+        if roundNo < 3 {
+            logLine("这一轮没连上，1 秒后自动重试")
+            queue.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let self = self, !self.authed, !self.manualClose else { return }
+                self.startRound()
+            }
             return
         }
         connecting = false
-        timeout?.cancel()
-        timeout = nil
-        conn = c
-        hostName = host
-        for other in candidates where other !== c {
-            other.cancel()
-        }
-        candidates.removeAll()
-        sendRaw(c, ["cmd": "auth", "code": code])
-        receiveLoop(c)
+        setConnected(false)
+        setStatus("连接失败")
+        logLine("3 轮都没连上：被控端可能没开网络监听，或地址变了（重新复制一次连接串）")
     }
 
-    private func receiveLoop(_ c: NWConnection) {
+    private func receiveLoop(_ c: NWConnection, gen: Int) {
         c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [weak self] data, _, complete, error in
-            guard let self = self else { return }
+            guard let self = self, self.sessionGen == gen else { return }
             if let d = data, !d.isEmpty {
                 self.lastRecv = Date()
                 self.buffer.append(d)
                 self.drain()
             }
             if error != nil || complete {
-                if self.authed || self.connecting {
-                    self.logLine("连接断开")
-                }
-                self.disconnect()
+                self.sessionDropped()
                 return
             }
-            self.receiveLoop(c)
+            self.receiveLoop(c, gen: gen)
         }
+    }
+
+    /// 已连上的会话断了：断线原因写日志，然后自动重连
+    private func sessionDropped() {
+        let wasAuth = authed
+        teardown()
+        setConnected(false)
+        guard wasAuth else { return }
+        logLine("连接已断开")
+        if !manualClose { scheduleReconnect() }
+    }
+
+    private func scheduleReconnect() {
+        guard !manualClose, !pendingEndpoints.isEmpty, reconnectTries < 6 else {
+            setStatus("未连接")
+            logLine("自动重连没成功，点一下「连接」手动再试")
+            return
+        }
+        reconnectTries += 1
+        setStatus("已断开，2 秒后自动重连（第 \(reconnectTries) 次）")
+        logLine("2 秒后自动重连（第 \(reconnectTries) 次）")
+        let t = DispatchWorkItem { [weak self] in
+            guard let self = self, !self.authed, !self.manualClose else { return }
+            self.roundNo = 0
+            self.startRound()
+        }
+        reconnectTimer?.cancel()
+        reconnectTimer = t
+        queue.asyncAfter(deadline: .now() + 2, execute: t)
     }
 
     private func drain() {
@@ -162,26 +312,7 @@ final class RemoteClient: ObservableObject {
     }
 
     private func handle(_ obj: [String: Any]) {
-        if !authed {
-            guard (obj["cmd"] as? String) == "auth" else { return }
-            if (obj["ok"] as? Bool) == true {
-                authed = true
-                connecting = false
-                timeout?.cancel()
-                timeout = nil
-                let shown = hostName.isEmpty ? "被控端" : hostName
-                DispatchQueue.main.async { self.hostText = shown }
-                setConnected(true)
-                logLine("已连上 \(shown)，配对码核对通过")
-                startBeat()
-                smsGet()
-                wxGet()
-            } else {
-                logLine("被控端拒绝了：\((obj["msg"] as? String) ?? "配对码不对")")
-                disconnect()
-            }
-            return
-        }
+        guard authed else { return }
 
         guard let cmd = obj["cmd"] as? String else { return }
         switch cmd {
@@ -292,40 +423,43 @@ final class RemoteClient: ObservableObject {
         }
     }
 
-    private func startBeat() {
+    private func startBeat(gen: Int) {
         let w = DispatchWorkItem { [weak self] in
-            guard let self = self, self.authed else { return }
+            guard let self = self, self.authed, self.sessionGen == gen else { return }
             if Date().timeIntervalSince(self.lastRecv) > 12 {
-                self.logLine("心跳超时，主动断开")
-                self.disconnect()
+                self.logLine("心跳超时")
+                self.sessionDropped()
                 return
             }
             self.send(["cmd": "ping"])
-            self.queue.asyncAfter(deadline: .now() + 4) { [weak self] in self?.startBeat() }
+            self.queue.asyncAfter(deadline: .now() + 4) { [weak self] in self?.startBeat(gen: gen) }
         }
         queue.asyncAfter(deadline: .now() + 4, execute: w)
     }
 
     func disconnect() {
-        let was = authed
-        let keepStatus = connecting
-        authed = false
-        connecting = false
-        timeout?.cancel()
-        timeout = nil
-        conn?.cancel()
-        conn = nil
-        cancelCandidates()
-        buffer.removeAll()
-        shots.removeAll()
+        manualClose = true
+        reconnectTimer?.cancel()
+        reconnectTimer = nil
+        let was = authed || connecting
+        teardown()
         setConnected(false)
-        if !keepStatus { setStatus("未连接") }
+        setStatus("未连接")
         if was { logLine("连接已断开") }
     }
 
-    private func cancelCandidates() {
-        for c in candidates { c.cancel() }
-        candidates.removeAll()
+    private func teardown() {
+        sessionGen += 1
+        authed = false
+        connecting = false
+        roundTimer?.cancel()
+        roundTimer = nil
+        for p in probes { p.conn.cancel() }
+        probes.removeAll()
+        conn?.cancel()
+        conn = nil
+        buffer.removeAll()
+        shots.removeAll()
     }
 
     // MARK: - 发送

@@ -35,12 +35,7 @@ struct ConnView: View {
         CardView {
             SectionTitle(text: "网络连接（IPv6 · 不用同一个 Wi-Fi）")
 
-            TextEditor(text: $text)
-                .font(.system(size: 12, design: .monospaced))
-                .frame(height: 78)
-                .padding(4)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.bg))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+            PayloadEditor(text: $text)
 
             HStack(spacing: 8) {
                 Button("粘贴") { paste() }
