@@ -96,24 +96,6 @@ struct StartView: View {
 
     private var logColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) {
-                Circle()
-                    .fill(client.connected ? Color(red: 0.24, green: 0.86, blue: 0.52) : Color.orange)
-                    .frame(width: 5, height: 5)
-                Text(client.connected ? "已连接" : "未连接")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundColor(Color(red: 0.56, green: 0.94, blue: 0.71))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .padding(.horizontal, 7)
-            .padding(.top, 8)
-            .padding(.bottom, 5)
-
-            Rectangle()
-                .fill(Color(red: 0.12, green: 0.24, blue: 0.18))
-                .frame(height: 1)
-                .padding(.horizontal, 7)
 
             ScrollViewReader { sp in
                 ScrollView(.vertical, showsIndicators: false) {
@@ -139,6 +121,31 @@ struct StartView: View {
                     }
                 }
             }
+
+            // 连接状态胶囊：点一下连（用上次的连接串），再点一下断开
+            Button(action: toggleConnect) {
+                HStack(spacing: 3) {
+                    Circle()
+                        .fill(client.connected ? Color(red: 0.24, green: 0.86, blue: 0.52) : Color.orange)
+                        .frame(width: 5, height: 5)
+                    Text(client.statusText)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity)
+                .background(Capsule().fill(Color(red: 0.12, green: 0.24, blue: 0.18)))
+                .overlay(
+                    Capsule().stroke(Color(red: 0.35, green: 0.7, blue: 0.5).opacity(0.55), lineWidth: 1)
+                )
+                .foregroundColor(Color(red: 0.56, green: 0.94, blue: 0.71))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 6)
+            .padding(.top, 4)
+            .padding(.bottom, 6)
         }
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(red: 0.06, green: 0.12, blue: 0.09)))
     }
@@ -315,6 +322,27 @@ struct StartView: View {
         return "点击"
     }
 
+    /// 点状态胶囊：没连就用上次的连接串去连，已连就断开
+    private func toggleConnect() {
+        if client.connected {
+            client.disconnect()
+            say("已断开")
+            return
+        }
+        let raw = Store.shared.lastPayload.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else {
+            say("先去「连接」页粘一次连接串，之后这里点一下就能连")
+            return
+        }
+        let payload = Payload.parse(raw)
+        if let err = payload.error {
+            say(err)
+            return
+        }
+        client.connect(payload: payload)
+        say("正在连接…")
+    }
+
     private func say(_ s: String) {
         withAnimation(.easeOut(duration: 0.15)) { toast = s }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
@@ -324,74 +352,75 @@ struct StartView: View {
         }
     }
 
-    // MARK: 底部两排胶囊（各 3 颗，26pt 高）
+    // MARK: 底部一排 7 颗圆角方块（图标 + 14pt 文字）
 
     private var keyPad: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 6) {
-                TinyChip(title: "⌂ 主屏", h: 26) { client.global("home") }
-                TinyChip(title: "↩ 返回", h: 26) { client.global("back") }
-                TinyChip(title: "▢ 最近", h: 26) { client.global("recents") }
+        HStack(spacing: 4) {
+            KeySquare(icon: "lock.open", title: "解锁") { client.unlock() }
+            KeySquare(icon: "lock.fill", title: "锁屏") {
+                if lockLongPressed {
+                    lockLongPressed = false
+                } else {
+                    client.lockScreen()
+                }
             }
-            HStack(spacing: 6) {
-                TinyChip(title: "解锁", h: 26) { client.unlock() }
-                TinyChip(title: "锁屏", h: 26) {
-                    if lockLongPressed {
-                        lockLongPressed = false
-                    } else {
-                        client.lockScreen()
-                    }
+            .onLongPressGesture(minimumDuration: 0.5) {
+                lockLongPressed = true
+                client.sleepScreen()
+                say("已发熄屏（只黑屏不上锁）")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    lockLongPressed = false
                 }
-                .onLongPressGesture(minimumDuration: 0.5) {
-                    lockLongPressed = true
-                    client.sleepScreen()
-                    say("已发熄屏（只黑屏不上锁）")
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                        lockLongPressed = false
-                    }
-                }
-                TinyChip(title: "◉ 长按", h: 26) {
-                    let p = lastTouch ?? (0.5, 0.5)
-                    client.tap(x: p.0, y: p.1, dur: 800, long: true)
-                }
-                TinyChip(title: pickMode ? "取点中" : "取点", accent: pickMode, h: 26) {
-                    pickMode.toggle()
-                    if pickMode {
-                        say("取点中：点画面存点位，拖画面存滑动点位")
-                    } else {
-                        mark = nil
-                        say("取点已关，画面恢复直接遥控")
-                    }
+            }
+            KeySquare(icon: "house.fill", title: "主屏") { client.global("home") }
+            KeySquare(icon: "hand.tap.fill", title: "长按") {
+                let p = lastTouch ?? (0.5, 0.5)
+                client.tap(x: p.0, y: p.1, dur: 800, long: true)
+            }
+            KeySquare(icon: "arrow.uturn.backward", title: "返回") { client.global("back") }
+            KeySquare(icon: "square.on.square", title: "最近") { client.global("recents") }
+            KeySquare(icon: "scope", title: "取点", accent: pickMode) {
+                pickMode.toggle()
+                if pickMode {
+                    say("取点中：点画面存点位，拖画面存滑动点位")
+                } else {
+                    mark = nil
+                    say("取点已关，画面恢复直接遥控")
                 }
             }
         }
     }
 }
 
-/// 底部窄胶囊：26pt 高，一排 3 颗
-struct TinyChip: View {
+/// 底部圆角方块：图标在上、14pt 文字在下，一行 7 颗平均分宽
+struct KeySquare: View {
+    let icon: String
     let title: String
     var accent: Bool = false
-    var h: CGFloat = 26
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-                .padding(.horizontal, 4)
-                .frame(maxWidth: .infinity, minHeight: h, maxHeight: h)
-                .background(
-                    RoundedRectangle(cornerRadius: h / 2)
-                        .fill(accent ? Theme.green : Theme.pillBg)
-                )
-                .foregroundColor(accent ? .white : Theme.pillText)
-                .overlay(
-                    RoundedRectangle(cornerRadius: h / 2)
-                        .stroke(accent ? Theme.green : Theme.stroke, lineWidth: 1)
-                )
+            VStack(spacing: 2) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 2)
+            .frame(maxWidth: .infinity, minHeight: 64, maxHeight: 64)
+            .background(
+                RoundedRectangle(cornerRadius: 15)
+                    .fill(accent ? Theme.green : Theme.pillBg)
+            )
+            .foregroundColor(accent ? .white : Theme.pillText)
+            .overlay(
+                RoundedRectangle(cornerRadius: 15)
+                    .stroke(accent ? Theme.green : Theme.stroke, lineWidth: 1)
+            )
         }
         .buttonStyle(.plain)
     }
