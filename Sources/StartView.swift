@@ -23,6 +23,8 @@ struct StartView: View {
     /// 连续几次要帧都没回来（用来一次性提示原因）
     @State private var missFrames = 0
     @State private var warnedNoFrame = false
+    /// 锁屏胶囊刚被长按过：吞掉这次抬起触发的单击
+    @State private var lockLongPressed = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -333,6 +335,21 @@ struct StartView: View {
             }
             HStack(spacing: 6) {
                 TinyChip(title: "解锁", h: 26) { client.unlock() }
+                TinyChip(title: "锁屏", h: 26) {
+                    if lockLongPressed {
+                        lockLongPressed = false
+                    } else {
+                        client.lockScreen()
+                    }
+                }
+                .onLongPressGesture(minimumDuration: 0.5) {
+                    lockLongPressed = true
+                    client.sleepScreen()
+                    say("已发熄屏（只黑屏不上锁）")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        lockLongPressed = false
+                    }
+                }
                 TinyChip(title: "◉ 长按", h: 26) {
                     let p = lastTouch ?? (0.5, 0.5)
                     client.tap(x: p.0, y: p.1, dur: 800, long: true)

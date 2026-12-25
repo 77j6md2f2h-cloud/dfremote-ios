@@ -480,6 +480,16 @@ final class RemoteClient: ObservableObject {
         if !send(["cmd": "unlock", "id": nextId()]) { logLine("还没连上，发不出去") }
     }
 
+    /// 立刻锁屏（被控端走无障碍全局动作）
+    func lockScreen() {
+        if !send(["cmd": "lock", "id": nextId()]) { logLine("还没连上，发不出去") }
+    }
+
+    /// 只熄屏，不锁（被控端走 root）
+    func sleepScreen() {
+        if !send(["cmd": "sleep", "id": nextId()]) { logLine("还没连上，发不出去") }
+    }
+
     func capture() {
         if !send(["cmd": "cap", "id": nextId()]) { logLine("还没连上，发不出去") }
     }
