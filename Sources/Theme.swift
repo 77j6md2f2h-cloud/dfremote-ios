@@ -1,15 +1,15 @@
 import SwiftUI
 
 enum Theme {
-    static let green = Color(red: 0.18, green: 0.54, blue: 0.33)
-    static let greenDeep = Color(red: 0.11, green: 0.38, blue: 0.24)
+    static let green = Color(red: 0.094, green: 0.463, blue: 0.827)
+    static let greenDeep = Color(red: 0.063, green: 0.361, blue: 0.675)
     static let bg = Color(red: 0.95, green: 0.96, blue: 0.95)
     static let sub = Color(red: 0.52, green: 0.57, blue: 0.55)
-    static let stroke = Color(red: 0.85, green: 0.91, blue: 0.86)
-    static let pillBg = Color(red: 0.92, green: 0.96, blue: 0.93)
+    static let stroke = Color(red: 0.859, green: 0.902, blue: 0.961)
+    static let pillBg = Color(red: 0.918, green: 0.949, blue: 0.988)
     static let red = Color(red: 0.72, green: 0.24, blue: 0.22)
     static let orange = Color(red: 0.80, green: 0.52, blue: 0.10)
-    static let pillText = Color(red: 0.12, green: 0.48, blue: 0.29)
+    static let pillText = Color(red: 0.078, green: 0.420, blue: 0.749)
 }
 
 struct CardView<Content: View>: View {

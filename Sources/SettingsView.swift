@@ -2,8 +2,7 @@ import SwiftUI
 import Combine
 import UIKit
 
-/// 设置页：原来「连接」「点位」两页合并到这里，全部做成可折叠分区。
-/// 一次只展开一块，收起时右侧显示一行摘要。
+/// 设置页：一排两张卡片，点哪张就弹出那一块的完整内容。
 struct SettingsView: View {
     @ObservedObject var client: RemoteClient
 
@@ -23,18 +22,31 @@ struct SettingsView: View {
     @State private var remain = 0
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                card("conn", "连接", connSummary) { connBody }
-                card("sms", "短信", smsSummary) { SmsCard(client: client) }
-                card("macro", "联动 · 微信指令", macroSummary) { macroAndWxBody }
-                card("wifi", "被控端 Wi-Fi", wifiSummary) { wifiBody }
-                card("points", "我的点位", "\(points.count) 个") { pointsBody }
-                card("actions", "系统动作", nil) { actionsBody }
-                card("log", "日志", "最近 \(client.logLines.count) 条") { logBody }
-                Spacer(minLength: 24)
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10),
+                                        GridItem(.flexible(), spacing: 10)],
+                              spacing: 10) {
+                        ForEach(tiles) { t in
+                            tileView(t)
+                        }
+                    }
+                    .padding(12)
+                    .padding(.bottom, 24)
+                }
+
+                if let id = open {
+                    Color.black.opacity(0.45)
+                        .ignoresSafeArea()
+                        .onTapGesture { withAnimation(.easeOut(duration: 0.16)) { open = nil } }
+                        .transition(.opacity)
+
+                    detailPanel(id, height: geo.size.height * (id == "about" ? 0.58 : 0.93))
+                        .transition(.move(edge: .bottom))
+                }
             }
-            .padding(12)
+            .animation(.easeOut(duration: 0.2), value: open)
         }
         .onAppear {
             points = Store.shared.points
@@ -71,52 +83,119 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: 折叠分区
+    // MARK: 卡片网格
 
-    @ViewBuilder
-    private func card<C: View>(_ id: String, _ title: String, _ summary: String?,
-                               @ViewBuilder body: () -> C) -> some View {
-        VStack(spacing: 0) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    open = (open == id) ? nil : id
-                }
-            } label: {
+    private struct Tile: Identifiable {
+        let id: String
+        let title: String
+        let sub: String
+        let icon: String
+        let color: Color
+    }
+
+    private var tiles: [Tile] {
+        [
+            Tile(id: "conn", title: "连接", sub: connSummary, icon: "链",
+                 color: Color(red: 0.094, green: 0.463, blue: 0.827)),
+            Tile(id: "sms", title: "短信", sub: smsSummary, icon: "信",
+                 color: Color(red: 0.94, green: 0.63, blue: 0.17)),
+            Tile(id: "macro", title: "联动 · 微信", sub: macroSummary, icon: "动",
+                 color: Color(red: 0.23, green: 0.50, blue: 0.88)),
+            Tile(id: "points", title: "我的点位", sub: "\(points.count) 个", icon: "点",
+                 color: Color(red: 0.54, green: 0.36, blue: 0.96)),
+            Tile(id: "actions", title: "系统动作", sub: "主屏 · 返回 · 最近", icon: "键",
+                 color: Color(red: 0.35, green: 0.42, blue: 0.47)),
+            Tile(id: "wifi", title: "被控端 Wi-Fi", sub: wifiSummary, icon: "波",
+                 color: Color(red: 0.15, green: 0.55, blue: 0.85)),
+            Tile(id: "log", title: "日志", sub: "最近 \(client.logLines.count) 条", icon: "记",
+                 color: Color(red: 0.79, green: 0.29, blue: 0.35)),
+            Tile(id: "about", title: "关于", sub: versionText, icon: "版",
+                 color: Color(red: 0.49, green: 0.55, blue: 0.59)),
+        ]
+    }
+
+    private func tileView(_ t: Tile) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.18)) { open = t.id }
+        } label: {
+            VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 8) {
-                    Text(title)
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(Theme.green)
-                    Spacer(minLength: 6)
-                    if let s = summary, open != id, !s.isEmpty {
-                        Text(s)
-                            .font(.system(size: 11))
-                            .foregroundColor(Theme.sub)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    Image(systemName: open == id ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(Theme.sub)
-                        .frame(width: 14)
+                    Text(t.icon)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(width: 27, height: 27)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(t.color))
+                    Text(t.title)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(Color(red: 0.07, green: 0.10, blue: 0.13))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 12)
-                .frame(height: 44)
-                .contentShape(Rectangle())
+                Text(t.sub.isEmpty ? " " : t.sub)
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.sub)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
 
-            if open == id {
-                VStack(alignment: .leading, spacing: 8) {
-                    body()
+    private func detailPanel(_ id: String, height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(tiles.first { $0.id == id }?.title ?? "设置")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundColor(Color(red: 0.07, green: 0.10, blue: 0.13))
+                Spacer()
+                Button("完成") {
+                    withAnimation(.easeOut(duration: 0.16)) { open = nil }
                 }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(Theme.pillText)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 52)
+
+            Divider().background(Theme.stroke)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    detailBody(id)
+                }
+                .padding(16)
             }
         }
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke, lineWidth: 1))
+        .frame(height: height)
+        .background(
+            RoundedCorner(radius: 20, corners: [.topLeft, .topRight])
+                .fill(Color.white)
+                .ignoresSafeArea(edges: .bottom)
+        )
     }
+
+    @ViewBuilder
+    private func detailBody(_ id: String) -> some View {
+        switch id {
+        case "conn": connBody
+        case "sms": SmsCard(client: client)
+        case "macro": macroAndWxBody
+        case "points": pointsBody
+        case "actions": actionsBody
+        case "wifi": wifiBody
+        case "log": logBody
+        default: aboutBody
+        }
+    }
+
 
     // MARK: 连接
 
@@ -445,5 +524,76 @@ struct SettingsView: View {
         .frame(height: 210)
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 8).fill(Theme.bg))
+    }
+}
+
+// MARK: - 关于
+
+extension SettingsView {
+    /// 版本号：取 Info.plist 里的 1.6 (16)
+    var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let v = (info?["CFBundleShortVersionString"] as? String) ?? "1.6"
+        let b = (info?["CFBundleVersion"] as? String) ?? "?"
+        return "v\(v)(\(b))"
+    }
+
+    @ViewBuilder
+    var aboutBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Text("版")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 30, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.green))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("DF远程控制")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(Color(red: 0.07, green: 0.10, blue: 0.13))
+                    Text("\(versionText) · \(UIDevice.current.name)")
+                        .font(.system(size: 11))
+                        .foregroundColor(Theme.sub)
+                }
+                Spacer()
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.pillBg))
+
+            aboutLine("连上被控端", "「连接」里粘被控端复制的连接串，点「连接」。走 IPv6，两部手机不用同一个 Wi-Fi，被控端用移动数据就行。")
+            aboutLine("开始页", "左边日志、右边实时画面，底部七颗键：解锁 / 锁屏 / 主屏 / 长按 / 返回 / 最近 / 取点。日志下面的小胶囊点一下连接、再点一下断开。")
+            aboutLine("锁屏 / 熄屏", "底排「锁屏」单击是锁屏，长按只熄屏。只有控制端能锁被控端，被控端不会自己锁。")
+            aboutLine("取点与联动", "「取点」在画面上点一下存点位，编号 A~H；「联动 · 微信」把几个点位串成一条自动连按，填了号码牌后微信发这个字母就能触发。改完点「同步点位与联动到被控端」。")
+            aboutLine("微信 / 短信指令", "被控端收到微信或短信里的口令后，只回一条连接串或执行对应动作；号码和口令在「短信」里填好，点「同步到被控端」。")
+            aboutLine("被控端 Wi-Fi", "可以给被控端限时关 Wi-Fi，到点由被控端开机守护自动恢复，App 被划掉也能恢复。")
+            aboutLine("日志", "出问题先看日志，点「日志」这块，内容可以长按选中复制。")
+            aboutLine("注意", "控制端不会自己锁屏、不会替你点任何界面；所有指令只发给被控端执行，被控端执行完回一条结果。")
+        }
+    }
+
+    private func aboutLine(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(Theme.pillText)
+            Text(text)
+                .font(.system(size: 11.5))
+                .foregroundColor(Theme.sub)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// 只要上面两个角是圆的
+struct RoundedCorner: Shape {
+    var radius: CGFloat = 18
+    var corners: UIRectCorner = [.topLeft, .topRight]
+
+    func path(in rect: CGRect) -> Path {
+        let p = UIBezierPath(roundedRect: rect,
+                             byRoundingCorners: corners,
+                             cornerRadii: CGSize(width: radius, height: radius))
+        return Path(p.cgPath)
     }
 }

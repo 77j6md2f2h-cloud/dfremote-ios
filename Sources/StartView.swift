@@ -126,7 +126,7 @@ struct StartView: View {
             Button(action: toggleConnect) {
                 HStack(spacing: 3) {
                     Circle()
-                        .fill(client.connected ? Color(red: 0.24, green: 0.86, blue: 0.52) : Color.orange)
+                        .fill(client.connected ? Color(red: 0.094, green: 0.463, blue: 0.827) : Color.orange)
                         .frame(width: 5, height: 5)
                     Text(client.statusText)
                         .font(.system(size: 11.5, weight: .semibold))
