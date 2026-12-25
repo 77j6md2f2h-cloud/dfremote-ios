@@ -26,12 +26,15 @@ struct SmsCard: View {
                 .foregroundColor(Theme.sub)
                 .fixedSize(horizontal: false, vertical: true)
 
+            ExampleRow(code: "1234", note: "短信正文这么发就行；写成 DF 1234、口令1234 也认")
+            HintLine(text: "只回一条连接串，不执行任何动作；同一个号码 20 秒内只回一次")
+
             HStack(spacing: 8) {
                 Text("口令")
                     .font(.system(size: 13))
                     .foregroundColor(Theme.sub)
                     .frame(width: 34, alignment: .leading)
-                TextField("4 位数字（短信正文里要带上它）", text: $token)
+                TextField("例 1234（4 位数字）", text: $token)
                     .font(.system(size: 15, design: .monospaced))
                     .keyboardType(.numberPad)
                     .focused($focus)
@@ -52,7 +55,7 @@ struct SmsCard: View {
                         .font(.system(size: 13))
                         .foregroundColor(Theme.sub)
                         .frame(width: 14, alignment: .leading)
-                    TextField("联系人 \(i + 1) 手机号（可空）", text: Binding(
+                    TextField("例 13800000000（第 \(i + 1) 个，可空）", text: Binding(
                         get: { nums.indices.contains(i) ? nums[i] : "" },
                         set: { v in
                             if nums.indices.contains(i) { nums[i] = v }

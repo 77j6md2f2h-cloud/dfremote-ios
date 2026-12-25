@@ -30,3 +30,39 @@ struct PayloadEditor: View {
         }
     }
 }
+
+/// 示例行：等宽字体示例（可长按复制）+ 一行说明
+struct ExampleRow: View {
+    let code: String
+    let note: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(code)
+                .font(.system(size: 14, design: .monospaced))
+                .foregroundColor(Color(red: 0.07, green: 0.10, blue: 0.13))
+                .textSelection(.enabled)
+            Text(note)
+                .font(.system(size: 10.5))
+                .foregroundColor(Theme.sub)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 9).fill(Theme.pillBg))
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.stroke, lineWidth: 1))
+    }
+}
+
+/// 输入框下面那行灰色小字
+struct HintLine: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 10.5))
+            .foregroundColor(Theme.sub)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

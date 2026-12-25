@@ -19,14 +19,20 @@ struct WxCard: View {
         CardView {
             SectionTitle(text: "微信指令（下发到被控端）")
 
-            Text("被控端读微信通知里的口令执行动作。格式：口令 + 点位编号，"
-                 + "例如「BTR Q3」；短口令用于「口令 + 3912」这类简写。")
+            Text("被控端读微信通知里的口令执行动作。改完点下面同步，被控端自动保存。")
                 .font(.system(size: 11))
                 .foregroundColor(Theme.sub)
                 .fixedSize(horizontal: false, vertical: true)
 
+            ExampleRow(code: "BTR 3912 A", note: "长口令写法：BTR + 空格 + 口令 + 空格 + 编号")
+            ExampleRow(code: "391A", note: "短口令写法：3 位短口令 + 编号，加空格 391 A 也认")
+            Text("编号：0 解锁 · 1 主屏 · 2 返回 · 3 最近 · 4 上滑 · 5 下滑 · 6 左滑 · 7 右滑 · 8/9/A~H 联动 · OFF 停用")
+                .font(.system(size: 10.5))
+                .foregroundColor(Theme.sub)
+                .fixedSize(horizontal: false, vertical: true)
+
             row("长口令") {
-                TextField("3~8 位（BTR 口令 编号 里用）", text: $token)
+                TextField("例 3912（3~8 位）", text: $token)
                     .font(.system(size: 15, design: .monospaced))
                     .focused($focus)
                     .onChange(of: token) { v in
@@ -36,8 +42,10 @@ struct WxCard: View {
                     }
             }
 
+            HintLine(text: "长口令：发微信时写成 BTR 3912 A 这种")
+
             row("短口令") {
-                TextField("3 位数字（3912 的前三个字）", text: $short)
+                TextField("例 391（3 位数字）", text: $short)
                     .font(.system(size: 15, design: .monospaced))
                     .keyboardType(.numberPad)
                     .focused($focus)
@@ -48,8 +56,10 @@ struct WxCard: View {
                     }
             }
 
+            HintLine(text: "短口令：微信里直接发 391A，不用带 BTR")
+
             row("只认谁") {
-                TextField("微信昵称或备注，留空=任何人", text: $sender)
+                TextField("微信昵称或群名，留空=任何人", text: $sender)
                     .font(.system(size: 15))
                     .focused($focus)
                     .onChange(of: sender) { v in
@@ -58,6 +68,8 @@ struct WxCard: View {
                         save()
                     }
             }
+
+            HintLine(text: "只认谁：消息里必须出现这几个字，否则不认；留空则任何人发都认")
 
             Button {
                 focus = false
