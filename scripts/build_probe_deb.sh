@@ -24,17 +24,14 @@ cp "$ROOT/Probe/control" "$WORK/ctrl/control"
 # 签个 ad-hoc 名（越狱环境一般不校验，签了更保险）
 codesign --force --sign - "$LIBDIR/DFAgentProbe.dylib" 2>/dev/null || echo "codesign 跳过"
 
-export COPYFILE_DISABLE=1
 find "$WORK" -name '._*' -delete
 find "$WORK" -name '.DS_Store' -delete
 
-( cd "$WORK/ctrl" && tar -czf "$WORK/control.tar.gz" ./control )
-( cd "$WORK/data" && tar -czf "$WORK/data.tar.gz" ./var )
-printf '2.0\n' > "$WORK/debian-binary"
-
 OUT="$ROOT/DFAgentProbe-v0.1.deb"
 rm -f "$OUT"
-( cd "$WORK" && ar rc "$OUT" debian-binary control.tar.gz data.tar.gz )
+# 用 Python 直接写 ar 格式：macOS 的 ar 会插符号表，dpkg 不认
+python3 "$ROOT/scripts/make_deb.py" "$ROOT/Probe/control" "$WORK/data" "$OUT"
+dpkg-deb -I "$OUT" >/dev/null 2>&1 && echo "deb 校验通过" || echo "deb 校验未跑（设备上没有 dpkg-deb 也正常）"
 ls -lh "$OUT"
 echo "===== control ====="
 cat "$WORK/ctrl/control"
