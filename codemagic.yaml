@@ -67,3 +67,61 @@ workflows:
       - DFRemote-v1.4.ipa
       - build/Build/Products/Release-iphoneos/*.app
       - build.log
+
+  probe-deb:
+    name: DF 探针 deb
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+    scripts:
+      - name: Generate Xcode project
+        script: |
+          set -e
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate
+          xcodebuild -version
+      - name: Build dylib
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project DFRemote.xcodeproj \
+            -scheme DFAgentProbe \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > probe.log 2>&1 || true
+          echo "===== ERRORS ====="
+          grep -n -E "error: |BUILD FAILED" probe.log | head -60 || true
+          echo "===== TAIL ====="
+          tail -40 probe.log
+          echo "===== PRODUCTS ====="
+          ls -l build/Build/Products/Release-iphoneos/ 2>/dev/null || true
+          grep -q "BUILD SUCCEEDED" probe.log
+      - name: Package deb
+        script: |
+          set -e
+          bash scripts/build_probe_deb.sh
+      - name: Publish deb to dist-probe branch
+        script: |
+          set +e
+          ROOT="$PWD"
+          REMOTE=$(git -C "$ROOT" remote get-url origin)
+          echo "remote: $REMOTE"
+          rm -rf /tmp/pubp && mkdir -p /tmp/pubp && cd /tmp/pubp
+          git init -q
+          cp "$ROOT/DFAgentProbe-v0.1.deb" DFAgentProbe.deb
+          ls -lh DFAgentProbe.deb
+          git add DFAgentProbe.deb
+          git -c user.email="ci@codemagic.io" -c user.name="Codemagic CI" commit -qm "publish probe deb"
+          git push -f "$REMOTE" HEAD:refs/heads/dist-probe
+          echo "DEB_URL: https://raw.githubusercontent.com/77j6md2f2h-cloud/dfremote-ios/dist-probe/DFAgentProbe.deb"
+    artifacts:
+      - DFAgentProbe-v0.1.deb
+      - probe.log

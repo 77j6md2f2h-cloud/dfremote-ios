@@ -34,7 +34,36 @@ targets:
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGN_IDENTITY: ""
 
+  DFAgentProbe:
+    type: library.dynamic
+    platform: iOS
+    sources:
+      - path: Probe
+        excludes:
+          - "*.plist"
+          - "*.md"
+          - "control"
+    settings:
+      base:
+        PRODUCT_NAME: DFAgentProbe
+        SKIP_INSTALL: "YES"
+        MACH_O_TYPE: mh_dylib
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        GCC_C_LANGUAGE_STANDARD: gnu11
+        CLANG_ENABLE_OBJC_ARC: "YES"
+        DYLIB_INSTALL_NAME_BASE: "@loader_path"
+        LD_RUNPATH_SEARCH_PATHS: ""
+        OTHER_LDFLAGS: "-framework UIKit -framework Foundation -framework QuartzCore -undefined dynamic_lookup"
+
 schemes:
+  DFAgentProbe:
+    build:
+      targets:
+        DFAgentProbe: all
+    archive:
+      config: Release
   DFRemote:
     build:
       targets:

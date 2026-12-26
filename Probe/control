@@ -1,0 +1,9 @@
+Package: com.doubao.dfraprobe
+Name: DF 探针
+Version: 0.1
+Architecture: iphoneos-arm64
+Description: 验证越狱注入、抓屏、点击注入三项能力，只为定位可行性，不做业务
+Maintainer: doubao
+Author: doubao
+Section: Tweaks
+Depends: firmware (>= 15.0)
