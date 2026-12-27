@@ -548,7 +548,7 @@ extension SettingsView {
                     .frame(width: 30, height: 30)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.green))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("DF远程控制")
+                    Text("brief远程控制")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundColor(Color(red: 0.07, green: 0.10, blue: 0.13))
                     Text("\(versionText) · \(UIDevice.current.name)")
