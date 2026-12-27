@@ -572,6 +572,16 @@ final class RemoteClient: ObservableObject {
         }
     }
 
+    /// 远程控制本机静音仓：target = mute / wx1 / wx2 / sync1 / sync2
+    func quietSet(target: String, on: Bool) {
+        let ok = send(["cmd": "quiet", "target": target, "on": on, "id": nextId()])
+        if !ok {
+            logLine("还没连上，发不出去")
+            return
+        }
+        logLine("→ 静音仓 \(target)=\(on ? "开" : "关")")
+    }
+
     /// 问一下被控端现在存的是什么
     func smsGet() {
         if send(["cmd": "smsget", "id": nextId(), "dev": devTag]) {

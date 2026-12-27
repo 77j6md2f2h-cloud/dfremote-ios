@@ -107,6 +107,8 @@ struct SettingsView: View {
                  color: Color(red: 0.35, green: 0.42, blue: 0.47)),
             Tile(id: "wifi", title: "被控端 Wi-Fi", sub: wifiSummary, icon: "波",
                  color: Color(red: 0.15, green: 0.55, blue: 0.85)),
+            Tile(id: "quiet", title: "静音仓", sub: "静音 · 微信封网", icon: "静",
+                 color: Color(red: 0.0, green: 0.4, blue: 0.99)),
             Tile(id: "log", title: "日志", sub: "最近 \(client.logLines.count) 条", icon: "记",
                  color: Color(red: 0.79, green: 0.29, blue: 0.35)),
             Tile(id: "about", title: "关于", sub: versionText, icon: "版",
@@ -191,6 +193,7 @@ struct SettingsView: View {
         case "points": pointsBody
         case "actions": actionsBody
         case "wifi": wifiBody
+        case "quiet": QuietCard(client: client)
         case "log": logBody
         default: aboutBody
         }
