@@ -26,11 +26,18 @@ struct StartView: View {
     /// 锁屏胶囊刚被长按过：吞掉这次抬起触发的单击
     @State private var lockLongPressed = false
 
+    // 静音仓快捷块状态
+    @State private var qMute = false
+    @State private var qWx1 = false
+    @State private var qSync1 = false
+    @State private var qWx2 = false
+    @State private var qSync2 = false
+
     var body: some View {
         VStack(spacing: 6) {
             GeometryReader { _ in
                 HStack(spacing: 8) {
-                    logColumn.frame(width: 65)
+                    leftColumn.frame(width: 65)
                     screenBox
                 }
             }
@@ -92,62 +99,122 @@ struct StartView: View {
         }
     }
 
-    // MARK: 左侧日志（65pt，横排能看状态 + 最近几行）
+    // MARK: 左列：上面日志（填满剩余），下面静音仓块（底部对齐）
 
-    private var logColumn: some View {
-        VStack(alignment: .leading, spacing: 0) {
-
-            ScrollViewReader { sp in
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(Array(tailLines.enumerated()), id: \.offset) { idx, line in
-                            Text(line)
-                                .font(.system(size: 8, design: .monospaced))
-                                .foregroundColor(Color(red: 0.72, green: 0.96, blue: 0.82))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .id(idx)
-                        }
-                    }
-                    .padding(.horizontal, 7)
-                    .padding(.top, 6)
-                    .padding(.bottom, 6)
-                }
-                .onChange(of: client.logLines.count) { _ in
-                    let n = tailLines.count
-                    guard n > 0 else { return }
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        sp.scrollTo(n - 1, anchor: .bottom)
-                    }
-                }
-            }
-
-            // 连接状态胶囊：点一下连（用上次的连接串），再点一下断开
-            Button(action: toggleConnect) {
-                HStack(spacing: 3) {
-                    Circle()
-                        .fill(client.connected ? Color(red: 0.094, green: 0.463, blue: 0.827) : Color.orange)
-                        .frame(width: 5, height: 5)
-                    Text(client.statusText)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 4)
-                .frame(maxWidth: .infinity)
-                .background(Capsule().fill(Color(red: 0.12, green: 0.24, blue: 0.18)))
-                .overlay(
-                    Capsule().stroke(Color(red: 0.35, green: 0.7, blue: 0.5).opacity(0.55), lineWidth: 1)
-                )
-                .foregroundColor(Color(red: 0.56, green: 0.94, blue: 0.71))
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 6)
-            .padding(.top, 4)
-            .padding(.bottom, 6)
+    private var leftColumn: some View {
+        VStack(spacing: 6) {
+            logBox
+            quietBlock
         }
+    }
+
+    private var logBox: some View {
+        ScrollViewReader { sp in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(Array(tailLines.enumerated()), id: \.offset) { idx, line in
+                        Text(line)
+                            .font(.system(size: 8, design: .monospaced))
+                            .foregroundColor(Color(red: 0.72, green: 0.96, blue: 0.82))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .id(idx)
+                    }
+                }
+                .padding(.horizontal, 7)
+                .padding(.top, 6)
+                .padding(.bottom, 6)
+            }
+            .onChange(of: client.logLines.count) { _ in
+                let n = tailLines.count
+                guard n > 0 else { return }
+                withAnimation(.easeOut(duration: 0.15)) {
+                    sp.scrollTo(n - 1, anchor: .bottom)
+                }
+            }
+        }
+        .frame(maxHeight: .infinity)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(red: 0.06, green: 0.12, blue: 0.09)))
+    }
+
+    // 静音仓块：已连接 + 静音 + 微信1 + 微信2
+    private var quietBlock: some View {
+        VStack(spacing: 5) {
+            connectCapsule
+            muteMiniCard
+            wechatMiniCard("微信1", wx: $qWx1, sync: $qSync1, wxTarget: "wx1", syncTarget: "sync1")
+            wechatMiniCard("微信2", wx: $qWx2, sync: $qSync2, wxTarget: "wx2", syncTarget: "sync2")
+        }
+    }
+
+    private var connectCapsule: some View {
+        Button(action: toggleConnect) {
+            HStack(spacing: 3) {
+                Circle()
+                    .fill(client.connected ? Theme.green : Color.orange)
+                    .frame(width: 5, height: 5)
+                Text(client.statusText)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity)
+            .background(Capsule().fill(Color(red: 0.12, green: 0.24, blue: 0.18)))
+            .overlay(
+                Capsule().stroke(Color(red: 0.35, green: 0.7, blue: 0.5).opacity(0.55), lineWidth: 1)
+            )
+            .foregroundColor(Color(red: 0.56, green: 0.94, blue: 0.71))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var muteMiniCard: some View {
+        VStack(spacing: 4) {
+            Text("静音")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(Theme.pillText)
+            MiniSwitch(isOn: $qMute) { client.quietSet(target: "mute", on: $0) }
+        }
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+    }
+
+    private func wechatMiniCard(
+        _ title: String,
+        wx: Binding<Bool>,
+        sync: Binding<Bool>,
+        wxTarget: String,
+        syncTarget: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(Theme.pillText)
+            HStack(spacing: 2) {
+                Text("封网")
+                    .font(.system(size: 8))
+                    .foregroundColor(Theme.pillText)
+                Spacer(minLength: 0)
+                MiniSwitch(isOn: wx, enabled: !sync.wrappedValue) {
+                    client.quietSet(target: wxTarget, on: $0)
+                }
+            }
+            HStack(spacing: 2) {
+                Text("同步")
+                    .font(.system(size: 8))
+                    .foregroundColor(Theme.pillText)
+                Spacer(minLength: 0)
+                MiniSwitch(isOn: sync) { client.quietSet(target: syncTarget, on: $0) }
+            }
+        }
+        .padding(5)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
     }
 
     private var tailLines: [String] {
@@ -423,5 +490,37 @@ struct KeySquare: View {
             )
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// 开始页静音仓用的小胶囊开关：圆点在左=关（灰），在右=开（蓝），按下即切；禁用置灰。
+struct MiniSwitch: View {
+    @Binding var isOn: Bool
+    var enabled: Bool = true
+    let onChange: (Bool) -> Void
+
+    private let onColor = Color(red: 0.0, green: 0.4, blue: 0.988)     // #0066FC
+    private let offColor = Color(red: 0.847, green: 0.847, blue: 0.847) // #D8D8D8
+    private let disabledTrack = Color(red: 0.784, green: 0.784, blue: 0.784)
+    private let disabledThumb = Color(red: 0.788, green: 0.788, blue: 0.788)
+
+    var body: some View {
+        Button {
+            guard enabled else { return }
+            isOn.toggle()
+            onChange(isOn)
+        } label: {
+            ZStack {
+                Capsule().fill(enabled ? (isOn ? onColor : offColor) : disabledTrack)
+                Circle()
+                    .fill(enabled ? Color.white : disabledThumb)
+                    .frame(width: 12, height: 12)
+                    .offset(x: isOn ? 9 : -9)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .frame(width: 34, height: 18)
+        .animation(.easeOut(duration: 0.16), value: isOn)
     }
 }
