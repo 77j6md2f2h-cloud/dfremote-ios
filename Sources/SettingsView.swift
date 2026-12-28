@@ -42,7 +42,7 @@ struct SettingsView: View {
                         .onTapGesture { withAnimation(.easeOut(duration: 0.16)) { open = nil } }
                         .transition(.opacity)
 
-                    detailPanel(id, height: geo.size.height * (id == "about" ? 0.58 : 0.93))
+                    detailPanel(id, height: geo.size.height * (id == "about" ? 0.72 : 0.93))
                         .transition(.move(edge: .bottom))
                 }
             }
@@ -107,8 +107,6 @@ struct SettingsView: View {
                  color: Color(red: 0.35, green: 0.42, blue: 0.47)),
             Tile(id: "wifi", title: "被控端 Wi-Fi", sub: wifiSummary, icon: "波",
                  color: Color(red: 0.15, green: 0.55, blue: 0.85)),
-            Tile(id: "quiet", title: "静音仓", sub: "静音 · 微信封网", icon: "静",
-                 color: Color(red: 0.0, green: 0.4, blue: 0.99)),
             Tile(id: "log", title: "日志", sub: "最近 \(client.logLines.count) 条", icon: "记",
                  color: Color(red: 0.79, green: 0.29, blue: 0.35)),
             Tile(id: "about", title: "关于", sub: versionText, icon: "版",
@@ -551,7 +549,7 @@ extension SettingsView {
                     .frame(width: 30, height: 30)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.green))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("brief远程控制")
+                    Text("DF远程控制")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundColor(Color(red: 0.07, green: 0.10, blue: 0.13))
                     Text("\(versionText) · \(UIDevice.current.name)")
@@ -565,9 +563,11 @@ extension SettingsView {
             .background(RoundedRectangle(cornerRadius: 12).fill(Theme.pillBg))
 
             aboutLine("连上被控端", "「连接」里粘被控端复制的连接串，点「连接」。走 IPv6，两部手机不用同一个 Wi-Fi，被控端用移动数据就行。")
-            aboutLine("开始页", "左边日志、右边实时画面，底部七颗键：解锁 / 锁屏 / 主屏 / 长按 / 返回 / 最近 / 取点。日志下面的小胶囊点一下连接、再点一下断开。")
+            aboutLine("开始页", "左边窄列上面是日志、下面是连接胶囊和静音、微信1、微信2三个小卡；右边是被控端实时画面；底部一排七颗键：解锁、锁屏、主屏、长按、返回、最近、取点。")
+            aboutLine("画面手势", "画面上短按=单击、按住不动=长按、手指拖动=上下左右滑动；点底部「取点」进入取点模式，点画面存点位、拖画面存滑动点位，再点一次退出。")
+            aboutLine("静音与微信封网", "静音总开关打开后，被控端除蓝牙耳机外所有声音都静音。微信1、微信2各有封网和同步两个开关：同步打开时封网开关跟着静音总开关走并置灰，关掉同步后可独立控制。")
             aboutLine("锁屏 / 熄屏", "底排「锁屏」单击是锁屏，长按只熄屏。只有控制端能锁被控端，被控端不会自己锁。")
-            aboutLine("取点与联动", "「取点」在画面上点一下存点位，编号 A~H；「联动 · 微信」把几个点位串成一条自动连按，填了号码牌后微信发这个字母就能触发。改完点「同步点位与联动到被控端」。")
+            aboutLine("点位与联动", "「我的点位」和「联动 · 微信」里存点位、把几个点位串成自动连按，填了号码牌后微信发这个字母就能触发。改完点「同步点位与联动到被控端」。")
             aboutLine("微信 / 短信指令", "口令和号码在「联动 · 微信」和「短信」两块里填好、点同步；怎么发（示例、空格）写在两块页面里。")
             aboutLine("日志", "出问题先看日志，点「日志」这块，内容可以长按选中复制。")
             aboutLine("注意", "控制端不会自己锁屏、不会替你点任何界面；所有指令只发给被控端执行，被控端执行完回一条结果。")
