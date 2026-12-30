@@ -17,6 +17,8 @@ final class RemoteClient: ObservableObject {
     @Published private(set) var wifiHoldOn = false
     @Published private(set) var wifiRemain = 0
     @Published private(set) var captureOK = true
+    /// 静音仓当前真实状态（被控端连上后推过来）：mute/gray/graysync/wx1/sync1/wx2/sync2
+    @Published private(set) var quietState: [String: Bool] = [:]
     /// 同步短信配置的结果说明，显示在短信卡片状态行
     @Published private(set) var smsAckNote = ""
     /// 「同步微信指令」的回执说明
@@ -377,6 +379,9 @@ final class RemoteClient: ObservableObject {
             _ = ready
         case "state":
             if let cap = obj["capture"] as? Bool { setCapture(cap) }
+            if let q = obj["quiet"] as? [String: Any] {
+                applyQuiet(q)
+            }
         case "shot_begin":
             let id = (obj["id"] as? Int) ?? 0
             let total = max((obj["total"] as? Int) ?? 0, 0)
@@ -572,7 +577,21 @@ final class RemoteClient: ObservableObject {
         }
     }
 
-    /// 远程控制本机静音仓：target = mute / wx1 / wx2 / sync1 / sync2
+    /// 被控端推来的静音仓真实状态：只刷新本机显示，绝不回发，避免两端来回打环
+    private func applyQuiet(_ raw: [String: Any]) {
+        var q: [String: Bool] = [:]
+        for (k, v) in raw {
+            if let b = v as? Bool { q[k] = b }
+            else if let n = v as? Int { q[k] = (n != 0) }
+        }
+        guard !q.isEmpty else { return }
+        DispatchQueue.main.async { self.quietState = q }
+        let onOff = { (b: Bool?) in b == nil ? "?" : (b! ? "开" : "关") }
+        logLine("已按静音仓真实状态刷新：静音 " + onOff(q["mute"]) +
+                "、微信1 " + onOff(q["wx1"]) + "、微信2 " + onOff(q["wx2"]))
+    }
+
+    /// 远程控制本机静音仓：target = mute / gray / graysync / wx1 / wx2 / sync1 / sync2
     func quietSet(target: String, on: Bool) {
         let ok = send(["cmd": "quiet", "target": target, "on": on, "id": nextId()])
         if !ok {

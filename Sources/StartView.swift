@@ -60,7 +60,11 @@ struct StartView: View {
                 editingPick = nil
             }
         }
-        .onAppear { live = true }
+        .onAppear {
+            live = true
+            applyQuiet(client.quietState)
+        }
+        .onChange(of: client.quietState) { q in applyQuiet(q) }
         .onDisappear { live = false }
         .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
             // 自动刷新：页面可见 + App 在前台 + 已连接 + 没在取点
@@ -227,6 +231,18 @@ struct StartView: View {
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+    }
+
+    /// 被控端推来的真实状态直接拨到开关上（只显示，不回发）
+    private func applyQuiet(_ q: [String: Bool]) {
+        guard !q.isEmpty else { return }
+        if let v = q["mute"] { qMute = v }
+        if let v = q["gray"] { qGray = v }
+        if let v = q["graysync"] { qGraySync = v }
+        if let v = q["wx1"] { qWx1 = v }
+        if let v = q["sync1"] { qSync1 = v }
+        if let v = q["wx2"] { qWx2 = v }
+        if let v = q["sync2"] { qSync2 = v }
     }
 
     private var tailLines: [String] {
