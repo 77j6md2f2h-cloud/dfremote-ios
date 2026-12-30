@@ -451,13 +451,13 @@ struct StartView: View {
                     lockLongPressed = false
                 }
             }
+            KeySquare(icon: "arrow.uturn.backward", title: "返回") { client.global("back") }
             KeySquare(icon: "house.fill", title: "主屏") { client.global("home") }
+            KeySquare(icon: "square.on.square", title: "最近") { client.global("recents") }
             KeySquare(icon: "hand.tap.fill", title: "长按") {
                 let p = lastTouch ?? (0.5, 0.5)
                 client.tap(x: p.0, y: p.1, dur: 800, long: true)
             }
-            KeySquare(icon: "arrow.uturn.backward", title: "返回") { client.global("back") }
-            KeySquare(icon: "square.on.square", title: "最近") { client.global("recents") }
             KeySquare(icon: "scope", title: "取点", accent: pickMode) {
                 pickMode.toggle()
                 if pickMode {
