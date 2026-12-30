@@ -95,7 +95,7 @@ struct SettingsView: View {
 
     private var tiles: [Tile] {
         [
-            Tile(id: "conn", title: "连接", sub: connSummary, icon: "链",
+            Tile(id: "conn", title: "链接", sub: connSummary, icon: "链",
                  color: Color(red: 0.094, green: 0.463, blue: 0.827)),
             Tile(id: "sms", title: "短信", sub: smsSummary, icon: "信",
                  color: Color(red: 0.94, green: 0.63, blue: 0.17)),
@@ -105,8 +105,6 @@ struct SettingsView: View {
                  color: Color(red: 0.54, green: 0.36, blue: 0.96)),
             Tile(id: "actions", title: "系统动作", sub: "主屏 · 返回 · 最近", icon: "键",
                  color: Color(red: 0.35, green: 0.42, blue: 0.47)),
-            Tile(id: "wifi", title: "被控端 Wi-Fi", sub: wifiSummary, icon: "波",
-                 color: Color(red: 0.15, green: 0.55, blue: 0.85)),
             Tile(id: "log", title: "日志", sub: "最近 \(client.logLines.count) 条", icon: "记",
                  color: Color(red: 0.79, green: 0.29, blue: 0.35)),
             Tile(id: "about", title: "关于", sub: versionText, icon: "版",
@@ -190,7 +188,6 @@ struct SettingsView: View {
         case "macro": macroAndWxBody
         case "points": pointsBody
         case "actions": actionsBody
-        case "wifi": wifiBody
         case "quiet": QuietCard(client: client)
         case "log": logBody
         default: aboutBody
@@ -230,6 +227,25 @@ struct SettingsView: View {
                         .foregroundColor(.red)
                 }
             }
+
+            Divider().background(Theme.stroke).padding(.vertical, 4)
+
+            Text(client.wifiHoldOn
+                 ? "被控端 Wi-Fi 已关闭，剩 \(clock(remain)) 后自动恢复"
+                 : "被控端 Wi-Fi 现在开着")
+                .font(.system(size: 12.5))
+                .foregroundColor(client.wifiHoldOn ? Theme.ink : Theme.sub)
+
+            HStack(spacing: 8) {
+                wifiChip(15, "重计 15 分钟")
+                wifiChip(60, "重计 1 小时")
+                wifiChip(180, "重计 3 小时")
+            }
+
+            Text("点一下＝从现在重新计时（不累加）；再点同一颗＝撤销这次重计，Wi-Fi 保持关闭，按被控端自己的档位到点恢复。被控端的 5 / 10 / 15 分钟档位不会被改动。")
+                .font(.system(size: 11))
+                .foregroundColor(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -284,35 +300,7 @@ struct SettingsView: View {
         return tk.isEmpty ? "号码 \(n) 个" : "口令 \(tk) · \(n) 个号码"
     }
 
-    // MARK: 被控端 Wi-Fi
-
-    private var wifiSummary: String {
-        if client.wifiHoldOn {
-            return "关闭中 · 剩 \(clock(remain))"
-        }
-        return "没在关闭"
-    }
-
-    private var wifiBody: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(client.wifiHoldOn
-                 ? "被控端 Wi-Fi 已关闭，剩 \(clock(remain)) 后自动恢复"
-                 : "被控端 Wi-Fi 现在开着")
-                .font(.system(size: 12.5))
-                .foregroundColor(client.wifiHoldOn ? Theme.ink : Theme.sub)
-
-            HStack(spacing: 8) {
-                wifiChip(15, "重计 15 分钟")
-                wifiChip(60, "重计 1 小时")
-                wifiChip(180, "重计 3 小时")
-            }
-
-            Text("点一下＝从现在重新计时（不累加）；再点同一颗＝撤销这次重计，Wi-Fi 保持关闭，按被控端自己的档位到点恢复。被控端的 5 / 10 / 15 分钟档位不会被改动。")
-                .font(.system(size: 11))
-                .foregroundColor(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
+    // MARK: 被控端 Wi-Fi（已并入「链接」卡）
 
     private func wifiChip(_ minutes: Int, _ label: String) -> some View {
         ChipView(title: label, highlight: wifiActive == minutes) {
