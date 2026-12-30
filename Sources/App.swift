@@ -45,7 +45,7 @@ struct RootView: View {
         } label: {
             Text(title)
                 .font(.system(size: 14, weight: tab == index ? .bold : .regular))
-                .foregroundColor(tab == index ? Theme.green : Theme.sub)
+                .foregroundColor(tab == index ? Theme.green : Theme.ink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(.plain)

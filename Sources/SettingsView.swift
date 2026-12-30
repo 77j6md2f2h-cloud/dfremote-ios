@@ -127,14 +127,14 @@ struct SettingsView: View {
                         .background(RoundedRectangle(cornerRadius: 8).fill(t.color))
                     Text(t.title)
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(Color(red: 0.07, green: 0.10, blue: 0.13))
+                        .foregroundColor(Theme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
                 }
                 Text(t.sub.isEmpty ? " " : t.sub)
                     .font(.system(size: 11))
-                    .foregroundColor(Theme.sub)
+                    .foregroundColor(Theme.ink)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -153,13 +153,13 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 Text(tiles.first { $0.id == id }?.title ?? "设置")
                     .font(.system(size: 17, weight: .bold))
-                    .foregroundColor(Color(red: 0.07, green: 0.10, blue: 0.13))
+                    .foregroundColor(Theme.ink)
                 Spacer()
                 Button("完成") {
                     withAnimation(.easeOut(duration: 0.16)) { open = nil }
                 }
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(Theme.pillText)
+                .foregroundColor(Theme.ink)
             }
             .padding(.horizontal, 16)
             .frame(height: 52)
@@ -208,7 +208,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("网络连接（IPv6 · 不用同一个 Wi-Fi）")
                 .font(.system(size: 11.5))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
 
             PayloadEditor(text: $text)
 
@@ -222,7 +222,7 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 Text(client.connected ? "已连接：\(client.hostText)" : "未连接")
                     .font(.system(size: 12))
-                    .foregroundColor(client.connected ? Theme.pillText : Theme.sub)
+                    .foregroundColor(client.connected ? Theme.ink : Theme.sub)
                 Spacer()
                 if client.connected {
                     Button("断开") { client.disconnect() }
@@ -299,7 +299,7 @@ struct SettingsView: View {
                  ? "被控端 Wi-Fi 已关闭，剩 \(clock(remain)) 后自动恢复"
                  : "被控端 Wi-Fi 现在开着")
                 .font(.system(size: 12.5))
-                .foregroundColor(client.wifiHoldOn ? Theme.pillText : Theme.sub)
+                .foregroundColor(client.wifiHoldOn ? Theme.ink : Theme.sub)
 
             HStack(spacing: 8) {
                 wifiChip(15, "重计 15 分钟")
@@ -309,7 +309,7 @@ struct SettingsView: View {
 
             Text("点一下＝从现在重新计时（不累加）；再点同一颗＝撤销这次重计，Wi-Fi 保持关闭，按被控端自己的档位到点恢复。被控端的 5 / 10 / 15 分钟档位不会被改动。")
                 .font(.system(size: 11))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -353,7 +353,7 @@ struct SettingsView: View {
             if points.isEmpty {
                 Text("还没有点位。回「开始」页开「取点」，直接在画面上点或拖一下就存一个。")
                     .font(.system(size: 11.5))
-                    .foregroundColor(Theme.sub)
+                    .foregroundColor(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
@@ -450,12 +450,12 @@ struct SettingsView: View {
             } label: {
                 Text("＋ 新建联动")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Theme.pillText)
+                    .foregroundColor(Theme.ink)
             }
             if macros.isEmpty {
                 Text("还没有联动。新建一个，把几个点位串起来自动连按；填了号码牌，微信发这个字母就能触发。")
                     .font(.system(size: 11.5))
-                    .foregroundColor(Theme.sub)
+                    .foregroundColor(Theme.ink)
             } else {
                 ForEach(macros) { m in
                     HStack(spacing: 8) {
@@ -465,11 +465,11 @@ struct SettingsView: View {
                             HStack {
                                 Text((m.slotUp.isEmpty ? "" : "[\(m.slotUp)] ") + m.name)
                                     .font(.system(size: 14, weight: .semibold))
-                                    .foregroundColor(Theme.pillText)
+                                    .foregroundColor(Theme.ink)
                                 Spacer()
                                 Text("\(m.steps.count) 步 · 间隔 \(Double(m.intervalMs) / 1000, specifier: "%.1f") 秒")
                                     .font(.system(size: 11))
-                                    .foregroundColor(Theme.sub)
+                                    .foregroundColor(Theme.ink)
                             }
                             .padding(.horizontal, 10)
                             .frame(height: 42)
@@ -487,7 +487,7 @@ struct SettingsView: View {
 
             Text("号码牌只为被控端服务：下面的「同步到被控端」会把点位和联动整份推过去，之后微信发 A~H 才找得到它们。")
                 .font(.system(size: 11))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             Button {
@@ -518,7 +518,7 @@ struct SettingsView: View {
         ScrollView {
             Text(client.logLines.joined(separator: "\n"))
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundColor(Color(red: 0.24, green: 0.31, blue: 0.27))
+                .foregroundColor(Theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
         }
@@ -551,10 +551,10 @@ extension SettingsView {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("DF远程控制")
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(Color(red: 0.07, green: 0.10, blue: 0.13))
+                        .foregroundColor(Theme.ink)
                     Text("\(versionText) · \(UIDevice.current.name)")
                         .font(.system(size: 11))
-                        .foregroundColor(Theme.sub)
+                        .foregroundColor(Theme.ink)
                 }
                 Spacer()
             }
@@ -578,10 +578,10 @@ extension SettingsView {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(Theme.pillText)
+                .foregroundColor(Theme.ink)
             Text(text)
                 .font(.system(size: 11.5))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

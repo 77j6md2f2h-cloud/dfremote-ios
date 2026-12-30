@@ -70,7 +70,7 @@ struct PointsView: View {
             if points.isEmpty {
                 Text("还没有点位。回「开始」页开「取点」，直接在画面上点或拖一下就存一个点位。")
                     .font(.system(size: 11.5))
-                    .foregroundColor(Theme.sub)
+                    .foregroundColor(Theme.ink)
             } else {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                     ForEach(points) { point in
@@ -105,13 +105,13 @@ struct PointsView: View {
                 } label: {
                     Text("＋ 新建")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(Theme.pillText)
+                        .foregroundColor(Theme.ink)
                 }
             }
             if macros.isEmpty {
                 Text("还没有联动。新建一个，把几个点位串起来自动连按。")
                     .font(.system(size: 11.5))
-                    .foregroundColor(Theme.sub)
+                    .foregroundColor(Theme.ink)
             } else {
                 ForEach(macros) { m in
                     Button {
@@ -120,11 +120,11 @@ struct PointsView: View {
                         HStack {
                             Text(m.name)
                                 .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(Theme.pillText)
+                                .foregroundColor(Theme.ink)
                             Spacer()
                             Text("\(m.steps.count) 步 · 间隔 \(Double(m.intervalMs) / 1000, specifier: "%.1f") 秒")
                                 .font(.system(size: 11))
-                                .foregroundColor(Theme.sub)
+                                .foregroundColor(Theme.ink)
                         }
                         .padding(.horizontal, 10)
                         .frame(height: 42)
@@ -316,7 +316,7 @@ struct MacroEditor: View {
             VStack(spacing: 0) {
                 Text("步骤 · 按顺序执行")
                     .font(.system(size: 11))
-                    .foregroundColor(Theme.sub)
+                    .foregroundColor(Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14)
                     .padding(.top, 8)
@@ -326,7 +326,7 @@ struct MacroEditor: View {
                         if steps.isEmpty {
                             Text("还没有步骤。下面点动作或点位，就按点的顺序排进来。")
                                 .font(.system(size: 12))
-                                .foregroundColor(Theme.sub)
+                                .foregroundColor(Theme.ink)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.top, 4)
                         } else {
@@ -334,12 +334,12 @@ struct MacroEditor: View {
                                 HStack(spacing: 3) {
                                     Text("\(idx + 1). \(st.label.isEmpty ? st.type : st.label)")
                                         .font(.system(size: 12))
-                                        .foregroundColor(Color(red: 0.11, green: 0.13, blue: 0.11))
+                                        .foregroundColor(Theme.ink)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                     Button(action: { moveUp(idx) }) {
                                         Image(systemName: "chevron.up")
                                             .font(.system(size: 11, weight: .bold))
-                                            .foregroundColor(idx == 0 ? Theme.stroke : Theme.pillText)
+                                            .foregroundColor(idx == 0 ? Theme.stroke : Theme.ink)
                                             .frame(width: 30, height: 28)
                                             .background(RoundedRectangle(cornerRadius: 6).fill(Theme.pillBg))
                                     }
@@ -348,7 +348,7 @@ struct MacroEditor: View {
                                     Button(action: { moveDown(idx) }) {
                                         Image(systemName: "chevron.down")
                                             .font(.system(size: 11, weight: .bold))
-                                            .foregroundColor(idx == steps.count - 1 ? Theme.stroke : Theme.pillText)
+                                            .foregroundColor(idx == steps.count - 1 ? Theme.stroke : Theme.ink)
                                             .frame(width: 30, height: 28)
                                             .background(RoundedRectangle(cornerRadius: 6).fill(Theme.pillBg))
                                     }
@@ -380,13 +380,13 @@ struct MacroEditor: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .bottom, spacing: 6) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("联动名称").font(.system(size: 10)).foregroundColor(Theme.sub)
+                            Text("联动名称").font(.system(size: 10)).foregroundColor(Theme.ink)
                             TextField("联动名", text: $name)
                                 .font(.system(size: 14))
                                 .textFieldStyle(.roundedBorder)
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("号码牌 A~H").font(.system(size: 10)).foregroundColor(Theme.sub)
+                            Text("号码牌 A~H").font(.system(size: 10)).foregroundColor(Theme.ink)
                             TextField("", text: $slot)
                                 .font(.system(size: 14))
                                 .textFieldStyle(.roundedBorder)
@@ -399,24 +399,24 @@ struct MacroEditor: View {
                         }
                         .frame(width: 74)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("间隔（秒）").font(.system(size: 10)).foregroundColor(Theme.sub)
+                            Text("间隔（秒）").font(.system(size: 10)).foregroundColor(Theme.ink)
                             HStack(spacing: 4) {
                                 Button(action: { interval = min(10, max(1, interval - 0.5)) }) {
                                     Text("−").font(.system(size: 16))
-                                        .foregroundColor(Theme.pillText)
+                                        .foregroundColor(Theme.ink)
                                         .frame(width: 34, height: 32)
                                         .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
                                 }
                                 .buttonStyle(.plain)
                                 Text(String(format: "%.1f", interval))
                                     .font(.system(size: 13))
-                                    .foregroundColor(Color(red: 0.11, green: 0.13, blue: 0.11))
+                                    .foregroundColor(Theme.ink)
                                     .frame(maxWidth: .infinity, minHeight: 32)
                                     .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemBackground)))
                                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
                                 Button(action: { interval = min(10, max(1, interval + 0.5)) }) {
                                     Text("+").font(.system(size: 16))
-                                        .foregroundColor(Theme.pillText)
+                                        .foregroundColor(Theme.ink)
                                         .frame(width: 34, height: 32)
                                         .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
                                 }
@@ -433,7 +433,7 @@ struct MacroEditor: View {
                     }
 
                     Text("系统动作 · 点一下加到最后")
-                        .font(.system(size: 11)).foregroundColor(Theme.sub).padding(.top, 2)
+                        .font(.system(size: 11)).foregroundColor(Theme.ink).padding(.top, 2)
                     LazyVGrid(columns: chipCols, spacing: 4) {
                         ForEach(sysActs, id: \.title) { act in
                             Button { steps.append(act.make()) } label: {
@@ -443,7 +443,7 @@ struct MacroEditor: View {
                                     .minimumScaleFactor(0.7)
                                     .frame(maxWidth: .infinity, minHeight: 30)
                                     .background(RoundedRectangle(cornerRadius: 7).fill(Theme.pillBg))
-                                    .foregroundColor(Theme.pillText)
+                                    .foregroundColor(Theme.ink)
                                     .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.stroke, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
@@ -452,7 +452,7 @@ struct MacroEditor: View {
 
                     if !points.isEmpty {
                         Text("我的点位 · 点一下加到最后")
-                            .font(.system(size: 11)).foregroundColor(Theme.sub).padding(.top, 2)
+                            .font(.system(size: 11)).foregroundColor(Theme.ink).padding(.top, 2)
                         LazyVGrid(columns: chipCols, spacing: 4) {
                             ForEach(points) { p in
                                 Button {
@@ -465,7 +465,7 @@ struct MacroEditor: View {
                                         .minimumScaleFactor(0.7)
                                         .frame(maxWidth: .infinity, minHeight: 30)
                                         .background(RoundedRectangle(cornerRadius: 7).fill(Color(.systemBackground)))
-                                        .foregroundColor(Theme.pillText)
+                                        .foregroundColor(Theme.ink)
                                         .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.stroke, lineWidth: 1))
                                 }
                                 .buttonStyle(.plain)

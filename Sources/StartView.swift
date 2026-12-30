@@ -180,7 +180,7 @@ struct StartView: View {
                 .font(.system(size: 10, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-                .foregroundColor(Theme.pillText)
+                .foregroundColor(Theme.ink)
             MiniSwitch(isOn: $qMute) { client.quietSet(target: "mute", on: $0) }
         }
         .padding(.vertical, 8)
@@ -202,12 +202,12 @@ struct StartView: View {
                 .font(.system(size: 10, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .foregroundColor(Theme.pillText)
+                .foregroundColor(Theme.ink)
             HStack(spacing: 2) {
                 Text(blockLabel)
                     .font(.system(size: 8))
                     .lineLimit(1)
-                    .foregroundColor(Theme.pillText)
+                    .foregroundColor(Theme.ink)
                 Spacer(minLength: 0)
                 MiniSwitch(isOn: wx, enabled: !sync.wrappedValue) {
                     client.quietSet(target: wxTarget, on: $0)
@@ -217,7 +217,7 @@ struct StartView: View {
                 Text("同步")
                     .font(.system(size: 8))
                     .lineLimit(1)
-                    .foregroundColor(Theme.pillText)
+                    .foregroundColor(Theme.ink)
                 Spacer(minLength: 0)
                 MiniSwitch(isOn: sync) { client.quietSet(target: syncTarget, on: $0) }
             }
@@ -495,7 +495,7 @@ struct KeySquare: View {
                 RoundedRectangle(cornerRadius: 15)
                     .fill(accent ? Theme.green : Theme.pillBg)
             )
-            .foregroundColor(accent ? .white : Theme.pillText)
+            .foregroundColor(accent ? .white : Theme.ink)
             .overlay(
                 RoundedRectangle(cornerRadius: 15)
                     .stroke(accent ? Theme.green : Theme.stroke, lineWidth: 1)

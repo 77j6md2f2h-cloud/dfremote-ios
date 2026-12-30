@@ -16,7 +16,7 @@ struct QuietCard: View {
             SectionTitle(text: "静音仓（远程控制本机）")
             Text("点胶囊立刻下发，被控端再转给静音仓执行。")
                 .font(.system(size: 11))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             // 顶部居中：静音总开关
@@ -48,12 +48,12 @@ struct QuietCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.system(size: 17, weight: .bold))
-                .foregroundColor(Theme.pillText)
+                .foregroundColor(Theme.ink)
 
             HStack {
                 Text("封网")
                     .font(.system(size: 16))
-                    .foregroundColor(Theme.pillText)
+                    .foregroundColor(Theme.ink)
                 Spacer()
                 // 同步打开后封网置灰，听圆盘指挥
                 PillSwitch(isOn: wx, enabled: !sync.wrappedValue) {
@@ -64,7 +64,7 @@ struct QuietCard: View {
             HStack {
                 Text("同步")
                     .font(.system(size: 16))
-                    .foregroundColor(Theme.pillText)
+                    .foregroundColor(Theme.ink)
                 Spacer()
                 PillSwitch(isOn: sync) { client.quietSet(target: syncTarget, on: $0) }
             }
@@ -86,7 +86,7 @@ private struct LabeledPill: View {
         HStack(spacing: 10) {
             Text(label)
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(Theme.pillText)
+                .foregroundColor(Theme.ink)
             PillSwitch(isOn: $isOn, onChange: onChange)
         }
         .padding(.horizontal, 14)

@@ -47,7 +47,7 @@ struct ConnView: View {
             HStack(spacing: 8) {
                 Text(client.connected ? "已连接：\(client.hostText)" : "未连接")
                     .font(.system(size: 12))
-                    .foregroundColor(client.connected ? Theme.pillText : Theme.sub)
+                    .foregroundColor(client.connected ? Theme.ink : Theme.sub)
                 Spacer()
                 if client.connected {
                     Button("断开") { client.disconnect() }
@@ -92,7 +92,7 @@ struct ConnView: View {
                  ? "已关闭，剩 \(clock(remain)) 后自动恢复"
                  : "当前没有在关闭")
                 .font(.system(size: 13))
-                .foregroundColor(client.wifiHoldOn ? Theme.pillText : Theme.sub)
+                .foregroundColor(client.wifiHoldOn ? Theme.ink : Theme.sub)
 
             HStack(spacing: 8) {
                 ChipView(title: "关 5 分钟") { client.wifiHold(5) }
@@ -106,7 +106,7 @@ struct ConnView: View {
 
             Text("被控端会用 root 强制关 Wi-Fi，到点由开机守护恢复；这里只是下达和查看。")
                 .font(.system(size: 11))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
         }
     }
 
@@ -124,12 +124,12 @@ struct ConnView: View {
                 Spacer()
                 Text("最近 \(client.logLines.count) 条")
                     .font(.system(size: 11))
-                    .foregroundColor(Theme.sub)
+                    .foregroundColor(Theme.ink)
             }
             ScrollView {
                 Text(client.logLines.joined(separator: "\n"))
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundColor(Color(red: 0.24, green: 0.31, blue: 0.27))
+                    .foregroundColor(Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }

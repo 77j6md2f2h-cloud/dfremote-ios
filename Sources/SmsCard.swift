@@ -23,7 +23,7 @@ struct SmsCard: View {
             Text("被控端收到名单里号码的短信、且正文带口令，就只回给发件人一条连接串；"
                  + "其他号码一概不理，也不执行任何动作。")
                 .font(.system(size: 11))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             ExampleRow(code: "1234", note: "短信正文这么发就行；写成 DF 1234、口令1234 也认")
@@ -32,7 +32,7 @@ struct SmsCard: View {
             HStack(spacing: 8) {
                 Text("口令")
                     .font(.system(size: 13))
-                    .foregroundColor(Theme.sub)
+                    .foregroundColor(Theme.ink)
                     .frame(width: 34, alignment: .leading)
                 TextField("例 1234（4 位数字）", text: $token)
                     .font(.system(size: 15, design: .monospaced))
@@ -53,7 +53,7 @@ struct SmsCard: View {
                 HStack(spacing: 8) {
                     Text("\(i + 1)")
                         .font(.system(size: 13))
-                        .foregroundColor(Theme.sub)
+                        .foregroundColor(Theme.ink)
                         .frame(width: 14, alignment: .leading)
                     TextField("例 13800000000（第 \(i + 1) 个，可空）", text: Binding(
                         get: { nums.indices.contains(i) ? nums[i] : "" },
@@ -73,7 +73,7 @@ struct SmsCard: View {
 
             Text(statusText)
                 .font(.system(size: 11))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
 

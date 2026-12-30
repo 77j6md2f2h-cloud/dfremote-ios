@@ -21,7 +21,7 @@ struct PayloadEditor: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 16))
-                        .foregroundColor(Theme.sub.opacity(0.6))
+                        .foregroundColor(Theme.ink.opacity(0.6))
                         .padding(6)
                 }
                 .padding(.top, 3)
@@ -40,11 +40,11 @@ struct ExampleRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(code)
                 .font(.system(size: 14, design: .monospaced))
-                .foregroundColor(Color(red: 0.07, green: 0.10, blue: 0.13))
+                .foregroundColor(Theme.ink)
                 .textSelection(.enabled)
             Text(note)
                 .font(.system(size: 10.5))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 10)
@@ -61,7 +61,7 @@ struct HintLine: View {
     var body: some View {
         Text(text)
             .font(.system(size: 10.5))
-            .foregroundColor(Theme.sub)
+            .foregroundColor(Theme.ink)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

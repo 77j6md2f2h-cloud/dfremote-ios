@@ -21,14 +21,14 @@ struct WxCard: View {
 
             Text("被控端读微信通知里的口令执行动作。改完点下面同步，被控端自动保存。")
                 .font(.system(size: 11))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             ExampleRow(code: "BTR 3912 A", note: "长口令写法：BTR + 空格 + 口令 + 空格 + 编号")
             ExampleRow(code: "391A", note: "短口令写法：3 位短口令 + 编号，加空格 391 A 也认")
             Text("编号：0 解锁 · 1 主屏 · 2 返回 · 3 最近 · 4 上滑 · 5 下滑 · 6 左滑 · 7 右滑 · 8/9/A~H 联动 · OFF 停用")
                 .font(.system(size: 10.5))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             row("长口令") {
@@ -87,7 +87,7 @@ struct WxCard: View {
 
             Text(note)
                 .font(.system(size: 11))
-                .foregroundColor(note.hasPrefix("✗") ? Theme.red : Theme.sub)
+                .foregroundColor(note.hasPrefix("✗") ? Theme.red : Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             if client.connected && !client.remoteWxAccess {
@@ -107,7 +107,7 @@ struct WxCard: View {
         HStack(spacing: 8) {
             Text(title)
                 .font(.system(size: 13))
-                .foregroundColor(Theme.sub)
+                .foregroundColor(Theme.ink)
                 .frame(width: 44, alignment: .leading)
             content()
                 .padding(.horizontal, 8)

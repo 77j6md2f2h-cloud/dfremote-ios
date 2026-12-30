@@ -10,6 +10,8 @@ enum Theme {
     static let red = Color(red: 0.72, green: 0.24, blue: 0.22)
     static let orange = Color(red: 0.80, green: 0.52, blue: 0.10)
     static let pillText = Color(red: 0.078, green: 0.420, blue: 0.749)
+    /// 全部正文/标题统一用这个深黑
+    static let ink = Color(red: 0.067, green: 0.067, blue: 0.067)
 }
 
 struct CardView<Content: View>: View {
@@ -43,7 +45,7 @@ struct SoftButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .semibold))
-            .foregroundColor(Theme.pillText)
+            .foregroundColor(Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(RoundedRectangle(cornerRadius: 12).fill(Theme.pillBg))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.stroke, lineWidth: 1))
@@ -66,7 +68,7 @@ struct ChipView: View {
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: 38)
                 .background(RoundedRectangle(cornerRadius: 19).fill(highlight ? Theme.green : Theme.pillBg))
-                .foregroundColor(highlight ? .white : Theme.pillText)
+                .foregroundColor(highlight ? .white : Theme.ink)
                 .overlay(
                     RoundedRectangle(cornerRadius: 19)
                         .stroke(highlight ? Theme.green : Theme.stroke, lineWidth: 1)
@@ -81,7 +83,7 @@ struct SectionTitle: View {
     var body: some View {
         Text(text)
             .font(.system(size: 12))
-            .foregroundColor(Theme.sub)
+            .foregroundColor(Theme.ink)
             .padding(.top, 4)
     }
 }
