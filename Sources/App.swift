@@ -44,7 +44,7 @@ struct RootView: View {
             tab = index
         } label: {
             Text(title)
-                .font(.system(size: 14, weight: tab == index ? .bold : .regular))
+                .font(.system(size: 15, weight: tab == index ? .heavy : .semibold))
                 .foregroundColor(tab == index ? Theme.green : Theme.ink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
