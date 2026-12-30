@@ -236,7 +236,8 @@ struct StartView: View {
     /// 被控端推来的真实状态直接拨到开关上（只显示，不回发）
     private func applyQuiet(_ q: [String: Bool]) {
         guard !q.isEmpty else { return }
-        if let v = q["mute"] { qMute = v }
+        // 静音仓单子里总开关叫 enabled，协议里叫 mute，两个都认
+        if let v = q["mute"] ?? q["enabled"] { qMute = v }
         if let v = q["gray"] { qGray = v }
         if let v = q["graysync"] { qGraySync = v }
         if let v = q["wx1"] { qWx1 = v }
