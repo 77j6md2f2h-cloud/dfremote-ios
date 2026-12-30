@@ -89,24 +89,32 @@ struct SettingsView: View {
         let id: String
         let title: String
         let sub: String
+        /// 名字下面的小提示：这一块是干什么用的
+        let hint: String
         let icon: String
         let color: Color
     }
 
     private var tiles: [Tile] {
         [
-            Tile(id: "conn", title: "链接", sub: connSummary, icon: "链",
+            Tile(id: "conn", title: "链接", sub: connSummary,
+                 hint: "粘被控端连接串，连上就能遥控", icon: "链",
                  color: Color(red: 0.094, green: 0.463, blue: 0.827)),
-            Tile(id: "sms", title: "短信", sub: smsSummary, icon: "信",
+            Tile(id: "sms", title: "短信", sub: smsSummary,
+                 hint: "读被控端短信，按号码发指令", icon: "信",
                  color: Color(red: 0.94, green: 0.63, blue: 0.17)),
-            Tile(id: "macro", title: "联动 · 微信", sub: macroSummary, icon: "动",
+            Tile(id: "macro", title: "联动 · 微信", sub: macroSummary,
+                 hint: "串点位自动连按，微信发字母触发", icon: "动",
                  color: Color(red: 0.23, green: 0.50, blue: 0.88)),
-            Tile(id: "points", title: "我的点位", sub: "\(points.count) 个", icon: "点",
+            Tile(id: "points", title: "我的点位", sub: "\(points.count) 个",
+                 hint: "画面上取点，点一下就能重放", icon: "点",
                  color: Color(red: 0.54, green: 0.36, blue: 0.96)),
             // 系统动作卡先隐藏：功能与 actionsBody 全部保留，只是不显示入口
-            Tile(id: "log", title: "日志", sub: "最近 \(client.logLines.count) 条", icon: "记",
+            Tile(id: "log", title: "日志", sub: "最近 \(client.logLines.count) 条",
+                 hint: "连接和本机动作的记录", icon: "记",
                  color: Color(red: 0.79, green: 0.29, blue: 0.35)),
-            Tile(id: "about", title: "关于", sub: versionText, icon: "版",
+            Tile(id: "about", title: "关于", sub: versionText,
+                 hint: "版本、签名与设备信息", icon: "版",
                  color: Color(red: 0.49, green: 0.55, blue: 0.59)),
         ]
     }
@@ -135,10 +143,16 @@ struct SettingsView: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                Text(t.hint)
+                    .font(.system(size: 10))
+                    .foregroundColor(Theme.sub)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.stroke, lineWidth: 1))
         }
