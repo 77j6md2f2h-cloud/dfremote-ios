@@ -28,6 +28,8 @@ struct StartView: View {
 
     // 静音仓快捷块状态
     @State private var qMute = false
+    @State private var qGray = false
+    @State private var qGraySync = true
     @State private var qWx1 = false
     @State private var qSync1 = false
     @State private var qWx2 = false
@@ -142,6 +144,8 @@ struct StartView: View {
         VStack(spacing: 5) {
             connectCapsule
             muteMiniCard
+            wechatMiniCard("摄像头", wx: $qGray, sync: $qGraySync, wxTarget: "gray",
+                           syncTarget: "graysync", blockLabel: "灰度")
             wechatMiniCard("微信1", wx: $qWx1, sync: $qSync1, wxTarget: "wx1", syncTarget: "sync1")
             wechatMiniCard("微信2", wx: $qWx2, sync: $qSync2, wxTarget: "wx2", syncTarget: "sync2")
         }
@@ -171,13 +175,15 @@ struct StartView: View {
     }
 
     private var muteMiniCard: some View {
-        VStack(spacing: 4) {
-            Text("静音")
+        VStack(spacing: 6) {
+            Text("静音/同步")
                 .font(.system(size: 10, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .foregroundColor(Theme.pillText)
             MiniSwitch(isOn: $qMute) { client.quietSet(target: "mute", on: $0) }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
@@ -188,15 +194,19 @@ struct StartView: View {
         wx: Binding<Bool>,
         sync: Binding<Bool>,
         wxTarget: String,
-        syncTarget: String
+        syncTarget: String,
+        blockLabel: String = "封网"
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.system(size: 10, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundColor(Theme.pillText)
             HStack(spacing: 2) {
-                Text("封网")
+                Text(blockLabel)
                     .font(.system(size: 8))
+                    .lineLimit(1)
                     .foregroundColor(Theme.pillText)
                 Spacer(minLength: 0)
                 MiniSwitch(isOn: wx, enabled: !sync.wrappedValue) {
@@ -206,12 +216,14 @@ struct StartView: View {
             HStack(spacing: 2) {
                 Text("同步")
                     .font(.system(size: 8))
+                    .lineLimit(1)
                     .foregroundColor(Theme.pillText)
                 Spacer(minLength: 0)
                 MiniSwitch(isOn: sync) { client.quietSet(target: syncTarget, on: $0) }
             }
         }
-        .padding(5)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
