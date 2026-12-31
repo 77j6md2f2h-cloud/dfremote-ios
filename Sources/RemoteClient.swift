@@ -360,9 +360,8 @@ final class RemoteClient: ObservableObject {
                 self.remoteWxSender = who
                 self.remoteWxAccess = access
             }
-            logLine("被控端现有微信口令：长 " + (tk.isEmpty ? "未设置" : "\(tk.count) 位") +
-                    "、短 " + (sc.isEmpty ? "未设置" : sc) +
-                    "、只认 " + (who.isEmpty ? "任何人" : who) +
+            logLine("被控端现有微信口令：已" + (sc.isEmpty ? "未设置" : "设置") +
+                    "、只认 " + (who.isEmpty ? "任何人" : "\(who.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == " " }).count) 人") +
                     (access ? "、通知使用权已给" : "、通知使用权没给"))
         case "smsinfo":
             let tk = (obj["token"] as? String) ?? ""
@@ -373,7 +372,7 @@ final class RemoteClient: ObservableObject {
                 self.remoteSmsToken = tk
                 self.remoteSmsNumbers = arr
             }
-            logLine("被控端现有短信配置：口令 " + (tk.count == 4 ? tk : "未设置") +
+            logLine("被控端现有短信口令：已" + (tk.count == 4 ? "设置" : "未设置") +
                     "、号码 \(arr.filter { !$0.isEmpty }.count) 个" +
                     (access ? "、短信权限已给" : "、短信权限没给"))
             _ = ready
@@ -542,7 +541,7 @@ final class RemoteClient: ObservableObject {
             return false
         }
         DispatchQueue.main.async { self.smsAckNote = "已发给被控端，等确认…" }
-        logLine("已下发短信指令：口令 \(token)、号码 \(arr.count) 个")
+        logLine("短信口令已下发（\(token.isEmpty ? "未设" : "已设")）· \(arr.count) 个号码")
         return true
     }
 
@@ -566,7 +565,7 @@ final class RemoteClient: ObservableObject {
             return false
         }
         DispatchQueue.main.async { self.wxAckNote = "已发给被控端，等确认…" }
-        logLine("已下发微信指令：长口令 \(token)、短口令 \(short)、只认 \(sender.isEmpty ? "任何人" : sender)")
+        logLine("微信口令已下发（已设）· 只认 " + (sender.isEmpty ? "任何人" : "\(sender.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == " " }).count) 人"))
         return true
     }
 
