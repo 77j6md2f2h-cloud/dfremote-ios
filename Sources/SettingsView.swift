@@ -432,11 +432,11 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: 联动 + 微信指令（同一块）
+    // MARK: 联动 · 微信（同一块）
 
     private var macroAndWxBody: some View {
         VStack(alignment: .leading, spacing: 12) {
-            WxCard(client: client)
+            WxCard(client: client, onSyncAll: syncAll)
 
             Divider().background(Theme.stroke)
 
@@ -446,35 +446,64 @@ struct SettingsView: View {
 
     private var macroBody: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button {
-                editingMacro = Macro()
-            } label: {
-                Text("＋ 新建联动")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Theme.ink)
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("联动")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(Theme.ink)
+                    Text("点卡片立即执行 · 长按编辑")
+                        .font(.system(size: 10))
+                        .foregroundColor(Theme.sub)
+                }
+                Spacer()
+                Button {
+                    editingMacro = Macro()
+                } label: {
+                    Text("＋ 新建")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(Theme.pillText)
+                        .padding(.horizontal, 10)
+                        .frame(height: 26)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
+
             if macros.isEmpty {
                 Text("还没有联动。新建一个，把几个点位串起来自动连按；填了号码牌，微信发这个字母就能触发。")
                     .font(.system(size: 11.5))
                     .foregroundColor(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
-                ForEach(macros) { m in
-                    HStack(spacing: 8) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(macros) { m in
                         Button {
-                            editingMacro = m
+                            client.playMacro(m)
                         } label: {
-                            HStack {
-                                Text((m.slotUp.isEmpty ? "" : "[\(m.slotUp)] ") + m.name)
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundColor(Theme.ink)
-                                Spacer()
-                                Text("\(m.steps.count) 步 · 间隔 \(Double(m.intervalMs) / 1000, specifier: "%.1f") 秒")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(Theme.ink)
+                            HStack(spacing: 8) {
+                                Text(m.slotUp.isEmpty ? "·" : m.slotUp)
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(m.slotUp.isEmpty ? Theme.sub : Theme.pillText)
+                                    .frame(width: 26, height: 26)
+                                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.white))
+                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(m.name)
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .foregroundColor(Theme.ink)
+                                        .lineLimit(1)
+                                    Text("\(m.steps.count) 步 · 间隔 \(Double(m.intervalMs) / 1000, specifier: "%.1f") 秒")
+                                        .font(.system(size: 9.5))
+                                        .foregroundColor(Theme.sub)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
                             }
-                            .padding(.horizontal, 10)
-                            .frame(height: 42)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.pillBg))
+                            .padding(.horizontal, 8)
+                            .frame(height: 50)
+                            .background(RoundedRectangle(cornerRadius: 11).fill(Theme.pillBg))
+                            .overlay(RoundedRectangle(cornerRadius: 11).stroke(Theme.stroke, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
@@ -486,29 +515,25 @@ struct SettingsView: View {
                 }
             }
 
-            Text("号码牌只为被控端服务：下面的「同步到被控端」会把点位和联动整份推过去，之后微信发 A~H 才找得到它们。")
-                .font(.system(size: 11))
-                .foregroundColor(Theme.ink)
+            Text("号码牌 A~H 只给被控端用：点上面那颗同步，点位和联动一起推过去，微信发字母才找得到。")
+                .font(.system(size: 10.5))
+                .foregroundColor(Theme.sub)
                 .fixedSize(horizontal: false, vertical: true)
-
-            Button {
-                syncAll()
-            } label: {
-                Text("同步点位与联动到被控端")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 40)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.greenDeep))
-            }
-            .buttonStyle(.plain)
         }
     }
 
+    /// 一键同步：微信口令 + 点位 + 联动，一次全推给被控端
     private func syncAll() {
         guard client.connected else {
             client.logLine("还没连上，先连上再同步")
             return
+        }
+        let sc = Store.shared.wxShort.trimmingCharacters(in: .whitespaces)
+        if sc.count == 3 && sc.allSatisfy({ $0.isNumber }) {
+            _ = client.wxSet(token: "", short: sc,
+                             sender: Store.shared.wxSender.trimmingCharacters(in: .whitespaces))
+        } else {
+            client.logLine("微信短口令还没填好（3 位数字），这部分跳过")
         }
         client.syncToCtl(points: points, macros: macros)
     }
@@ -568,8 +593,8 @@ extension SettingsView {
             aboutLine("画面手势", "画面上短按=单击、按住不动=长按、手指拖动=上下左右滑动；点底部「取点」进入取点模式，点画面存点位、拖画面存滑动点位，再点一次退出。")
             aboutLine("静音与微信封网", "静音总开关打开后，被控端除蓝牙耳机外所有声音都静音。微信1、微信2各有封网和同步两个开关：同步打开时封网开关跟着静音总开关走并置灰，关掉同步后可独立控制。")
             aboutLine("锁屏 / 熄屏", "底排「锁屏」单击是锁屏，长按只熄屏。只有控制端能锁被控端，被控端不会自己锁。")
-            aboutLine("点位与联动", "「我的点位」和「联动 · 微信」里存点位、把几个点位串成自动连按，填了号码牌后微信发这个字母就能触发。改完点「同步点位与联动到被控端」。")
-            aboutLine("微信 / 短信指令", "口令和号码在「联动 · 微信」和「短信」两块里填好、点同步；怎么发（示例、空格）写在两块页面里。")
+            aboutLine("联动 · 微信", "这一块里填 3 位短口令和只认谁，再新建点位、把几个点位串成联动并给一个号码牌 A~H。点顶部「同步到被控端」，口令、点位、联动一次全推过去；之后微信发「短口令 + 号码牌」就能触发，例如 391A。长口令已去掉，只认短口令。")
+            aboutLine("短信指令", "「短信」里填 4 位口令和最多 5 个号码，点同步；被控端只回名单里的号码，别人发一概不理。")
             aboutLine("日志", "出问题先看日志，点「日志」这块，内容可以长按选中复制。")
             aboutLine("注意", "控制端不会自己锁屏、不会替你点任何界面；所有指令只发给被控端执行，被控端执行完回一条结果。")
         }

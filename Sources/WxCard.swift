@@ -1,89 +1,111 @@
 import SwiftUI
 
-/// 微信指令配置：长口令 + 短口令 + 只认谁，一键下发到被控端。
-/// 和安卓控制端「点位」页那一栏一一对应：边填边存本机，点「同步」才推给被控端；
-/// 连上后读一次被控端现有的口令，本机没填过才回填，不覆盖你已经填好的。
+/// 微信口令：短口令 + 只认谁，压成一张紧凑卡（和安卓「联动·微信」一致）。
+/// 只认 3 位短口令 + 编号，长口令已去掉；
+/// 只认谁点一下弹窗，一行填一个昵称/群名；边填边存本机，点顶部那颗同步才推给被控端
+/// （口令、点位、联动一次性全推过去，联动卡里不再单独放同步按钮）。
 struct WxCard: View {
     @ObservedObject var client: RemoteClient
+    /// 顶部那颗「同步到被控端」：口令 + 点位 + 联动一起推
+    var onSyncAll: () -> Void = {}
 
-    @State private var token: String = Store.shared.wxToken
     @State private var short: String = Store.shared.wxShort
     @State private var sender: String = Store.shared.wxSender
+    @State private var editingSenders = false
+    @State private var draftSenders: [String] = []
     @FocusState private var focus: Bool
 
+    private var names: [String] { Self.split(sender) }
+
+    private static func split(_ s: String) -> [String] {
+        s.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == " " || $0 == "、" })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    private var summary: String {
+        let list = names
+        if list.isEmpty { return "任何人" }
+        if list.count == 1 { return list[0] }
+        return "\(list.count) 个：" + list.joined(separator: "、")
+    }
+
     private var note: String {
-        client.wxAckNote.isEmpty ? "改完点下面同步，被控端自动保存；被控端界面上看不到这些内容。" : client.wxAckNote
+        client.wxAckNote.isEmpty ? "改完点上面同步，被控端自动保存" : client.wxAckNote
     }
 
     var body: some View {
         CardView {
-            SectionTitle(text: "微信指令（下发到被控端）")
-
-            Text("被控端读微信通知里的口令执行动作。改完点下面同步，被控端自动保存。")
-                .font(.system(size: 11))
-                .foregroundColor(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-
-            ExampleRow(code: "BTR 3912 A", note: "长口令写法：BTR + 空格 + 口令 + 空格 + 编号")
-            ExampleRow(code: "391A", note: "短口令写法：3 位短口令 + 编号，加空格 391 A 也认")
-            Text("编号：0 解锁 · 1 主屏 · 2 返回 · 3 最近 · 4 上滑 · 5 下滑 · 6 左滑 · 7 右滑 · 8/9/A~H 联动 · OFF 停用")
+            SectionTitle(text: "微信口令")
+            Text("被控端读微信通知里的口令执行动作")
                 .font(.system(size: 10.5))
-                .foregroundColor(Theme.ink)
+                .foregroundColor(Theme.sub)
+
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("短口令").font(.system(size: 9)).foregroundColor(Theme.sub)
+                    TextField("例 391", text: $short)
+                        .font(.system(size: 15, weight: .bold, design: .monospaced))
+                        .foregroundColor(Theme.pillText)
+                        .keyboardType(.numberPad)
+                        .focused($focus)
+                        .onChange(of: short) { v in
+                            let clean = String(v.filter { $0.isNumber }.prefix(3))
+                            if clean != v { short = clean }
+                            save()
+                        }
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 9).fill(Theme.pillBg))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.stroke, lineWidth: 1))
+
+                Button {
+                    focus = false
+                    draftSenders = names.isEmpty ? [""] : names
+                    editingSenders = true
+                } label: {
+                    HStack(spacing: 6) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("只认谁").font(.system(size: 9)).foregroundColor(Theme.sub)
+                            Text(summary)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(Theme.pillText)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(Theme.pillText)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 9).fill(Theme.pillBg))
+                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.stroke, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text("3 位短口令 + 编号　0 解锁 · 1 主屏 · 2 返回 · 3 最近 · 4~7 滑动 · 8/9/A~H 联动 · OFF 停用")
+                .font(.system(size: 9))
+                .foregroundColor(Theme.sub)
                 .fixedSize(horizontal: false, vertical: true)
-
-            row("长口令") {
-                TextField("例 3912（3~8 位）", text: $token)
-                    .font(.system(size: 15, design: .monospaced))
-                    .focused($focus)
-                    .onChange(of: token) { v in
-                        let clean = String(v.prefix(8))
-                        if clean != v { token = clean }
-                        save()
-                    }
-            }
-
-            HintLine(text: "长口令：发微信时写成 BTR 3912 A 这种")
-
-            row("短口令") {
-                TextField("例 391（3 位数字）", text: $short)
-                    .font(.system(size: 15, design: .monospaced))
-                    .keyboardType(.numberPad)
-                    .focused($focus)
-                    .onChange(of: short) { v in
-                        let clean = String(v.filter { $0.isNumber }.prefix(3))
-                        if clean != v { short = clean }
-                        save()
-                    }
-            }
-
-            HintLine(text: "短口令：微信里直接发 391A，不用带 BTR")
-
-            row("只认谁") {
-                TextField("微信昵称或群名，留空=任何人", text: $sender)
-                    .font(.system(size: 15))
-                    .focused($focus)
-                    .onChange(of: sender) { v in
-                        let clean = String(v.prefix(20))
-                        if clean != v { sender = clean }
-                        save()
-                    }
-            }
-
-            HintLine(text: "只认谁：消息里必须出现这几个字，否则不认；留空则任何人发都认")
 
             Button {
                 focus = false
-                sync()
+                save()
+                onSyncAll()
             } label: {
-                Text("同步到被控端")
-                    .font(.system(size: 15, weight: .semibold))
+                Text("同步到被控端（口令 + 点位 + 联动）")
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 42)
+                    .frame(height: 40)
                     .background(RoundedRectangle(cornerRadius: 10).fill(Theme.green))
             }
             .buttonStyle(.plain)
-            .padding(.top, 2)
 
             Text(note)
                 .font(.system(size: 11))
@@ -97,62 +119,85 @@ struct WxCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .onChange(of: client.remoteWxToken) { _ in fillFromRemoteIfEmpty() }
-        .onChange(of: client.remoteWxShort) { _ in fillFromRemoteIfEmpty() }
-        .onChange(of: client.remoteWxSender) { _ in fillFromRemoteIfEmpty() }
         .onAppear { fillFromRemoteIfEmpty() }
-    }
-
-    private func row<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
-        HStack(spacing: 8) {
-            Text(title)
-                .font(.system(size: 13))
-                .foregroundColor(Theme.ink)
-                .frame(width: 44, alignment: .leading)
-            content()
-                .padding(.horizontal, 8)
-                .frame(height: 38)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.bg))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+        .sheet(isPresented: $editingSenders) {
+            SenderEditor(names: $draftSenders) {
+                sender = draftSenders
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                    .joined(separator: ",")
+                save()
+            }
         }
     }
 
     private func save() {
-        Store.shared.wxToken = token.trimmingCharacters(in: .whitespaces)
         Store.shared.wxShort = short.trimmingCharacters(in: .whitespaces)
         Store.shared.wxSender = sender.trimmingCharacters(in: .whitespaces)
     }
 
-    /// 本机一个都没填过，才拿被控端的值回填
+    /// 本机没填过才拿被控端的回填
     private func fillFromRemoteIfEmpty() {
-        let localEmpty = token.isEmpty && short.isEmpty && sender.isEmpty
-        guard localEmpty else { return }
-        if !client.remoteWxToken.isEmpty { token = client.remoteWxToken }
+        guard sender.isEmpty && short.isEmpty else { return }
         if !client.remoteWxShort.isEmpty { short = client.remoteWxShort }
         if !client.remoteWxSender.isEmpty { sender = client.remoteWxSender }
         save()
     }
 
-    private func sync() {
-        let tk = token.trimmingCharacters(in: .whitespaces)
+    /// 单发一次微信口令（顶部那颗同步会再走这条路）
+    func pushWx() {
         let sc = short.trimmingCharacters(in: .whitespaces)
-        let who = sender.trimmingCharacters(in: .whitespaces)
-        guard tk.count >= 3 && tk.count <= 8 else {
-            Store.shared.wxToken = tk
-            client.logLine("微信长口令要 3~8 位")
-            return
-        }
         guard sc.count == 3 && sc.allSatisfy({ $0.isNumber }) else {
-            Store.shared.wxToken = tk
-            client.logLine("微信短口令要 3 位数字")
-            return
-        }
-        guard tk != sc else {
-            Store.shared.wxToken = tk
-            client.logLine("微信长短口令不能一样")
+            client.logLine("微信短口令要 3 位数字，先填好再同步")
             return
         }
         save()
-        _ = client.wxSet(token: tk, short: sc, sender: who)
+        _ = client.wxSet(token: "", short: sc, sender: names.joined(separator: ","))
+    }
+}
+
+/// 只认谁：一行填一个微信昵称/群名，可以加行、删行
+struct SenderEditor: View {
+    @Binding var names: [String]
+    var onDone: () -> Void = {}
+
+    @Environment(\.presentationMode) private var presentationMode
+
+    var body: some View {
+        NavigationView {
+            List {
+                Section(header: Text("一行一个微信昵称或群名，留空=任何人")) {
+                    ForEach(names.indices, id: \.self) { i in
+                        TextField("昵称 / 群名", text: Binding(
+                            get: { names.indices.contains(i) ? names[i] : "" },
+                            set: { v in if names.indices.contains(i) { names[i] = v } }
+                        ))
+                        .font(.system(size: 15))
+                    }
+                    .onDelete { idx in names.remove(atOffsets: idx) }
+
+                    Button {
+                        if names.count < 8 { names.append("") }
+                    } label: {
+                        Text("＋ 再加一个")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Theme.pillText)
+                    }
+                }
+            }
+            .navigationTitle("只认谁")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { presentationMode.wrappedValue.dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        onDone()
+                        presentationMode.wrappedValue.dismiss()
+                    }
+                }
+            }
+        }
     }
 }
