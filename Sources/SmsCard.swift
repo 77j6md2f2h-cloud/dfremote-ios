@@ -1,14 +1,17 @@
 import SwiftUI
 
 /// 短信指令配置：口令 + 最多 5 个号码，一键同步到被控端。
-/// 逻辑和安卓控制端一致：边填边存本机，只有点「同步」才推给被控端；
-/// 连上被控端后自动读一次它现在存的是什么，本机没配过才回填，不覆盖你已经填好的。
+/// 界面上不显示口令和号码明文，只写「已设 / 未设」「N 个号码」；
+/// 要改就点「修改」，在弹出的窗口里重新填。规则和安卓被控端口令库一致：看得见的只有结论。
 struct SmsCard: View {
     @ObservedObject var client: RemoteClient
 
     @State private var token: String = Store.shared.smsToken
     @State private var nums: [String] = SmsCard.loadNums()
-    @FocusState private var focus: Bool
+    @State private var editingToken = false
+    @State private var editingNums = false
+    @State private var draftToken = ""
+    @State private var draftNums: [String] = []
 
     private static func loadNums() -> [String] {
         var a = Store.shared.smsNumbers
@@ -16,59 +19,70 @@ struct SmsCard: View {
         return Array(a.prefix(5))
     }
 
+    private var cleanNums: [String] {
+        nums.map { SmsUtil.normalize($0) }.filter { !$0.isEmpty }
+    }
+
     var body: some View {
         CardView {
             SectionTitle(text: "短信指令（被控端回连接串）")
 
-            Text("被控端收到名单里号码的短信、且正文带口令，就只回给发件人一条连接串；"
-                 + "其他号码一概不理，也不执行任何动作。")
+            Text("被控端收到名单里号码的短信、且正文带口令，就只回给发件人一条连接串；其他号码一概不理。")
                 .font(.system(size: 11))
                 .foregroundColor(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
-            ExampleRow(code: "1234", note: "短信正文这么发就行；写成 DF 1234、口令1234 也认")
-            HintLine(text: "只回一条连接串，不执行任何动作；同一个号码 20 秒内只回一次")
+            Text("口令和号码都写成了看不出来的样子，只告诉你设没设、有几个。要改点右边「修改」。")
+                .font(.system(size: 10.5))
+                .foregroundColor(Theme.sub)
+                .fixedSize(horizontal: false, vertical: true)
 
+            // 口令：只显示已设/未设
             HStack(spacing: 8) {
                 Text("口令")
                     .font(.system(size: 13))
                     .foregroundColor(Theme.ink)
                     .frame(width: 34, alignment: .leading)
-                TextField("例 1234（4 位数字）", text: $token)
-                    .font(.system(size: 15, design: .monospaced))
-                    .keyboardType(.numberPad)
-                    .focused($focus)
-                    .padding(.horizontal, 8)
-                    .frame(height: 38)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.bg))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
-                    .onChange(of: token) { v in
-                        let clean = String(v.filter { $0.isNumber }.prefix(4))
-                        if clean != v { token = clean }
-                        save()
-                    }
+                HStack {
+                    Text(token.count == 4 ? "已设（4 位数字）" : "未设")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(token.count == 4 ? Theme.pillText : Theme.sub)
+                    Spacer()
+                }
+                .padding(.horizontal, 9)
+                .frame(height: 38)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+                Button("修改") {
+                    draftToken = token
+                    editingToken = true
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Theme.pillText)
             }
 
-            ForEach(0..<5, id: \.self) { i in
-                HStack(spacing: 8) {
-                    Text("\(i + 1)")
-                        .font(.system(size: 13))
-                        .foregroundColor(Theme.ink)
-                        .frame(width: 14, alignment: .leading)
-                    TextField("例 13800000000（第 \(i + 1) 个，可空）", text: Binding(
-                        get: { nums.indices.contains(i) ? nums[i] : "" },
-                        set: { v in
-                            if nums.indices.contains(i) { nums[i] = v }
-                            save()
-                        }
-                    ))
-                    .font(.system(size: 15, design: .monospaced))
-                    .keyboardType(.phonePad)
-                    .padding(.horizontal, 8)
-                    .frame(height: 38)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.bg))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+            // 号码：只显示几个
+            HStack(spacing: 8) {
+                Text("号码")
+                    .font(.system(size: 13))
+                    .foregroundColor(Theme.ink)
+                    .frame(width: 34, alignment: .leading)
+                HStack {
+                    Text(cleanNums.isEmpty ? "未设" : "已设 \(cleanNums.count) 个")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(cleanNums.isEmpty ? Theme.sub : Theme.pillText)
+                    Spacer()
                 }
+                .padding(.horizontal, 9)
+                .frame(height: 38)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.pillBg))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.stroke, lineWidth: 1))
+                Button("修改") {
+                    draftNums = nums
+                    editingNums = true
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Theme.pillText)
             }
 
             Text(statusText)
@@ -81,20 +95,23 @@ struct SmsCard: View {
                 .buttonStyle(GreenButtonStyle())
                 .padding(.top, 2)
         }
-        .onAppear { fillFromRemoteIfEmpty() }
-        .onChange(of: client.remoteSmsToken) { _ in
-            fillFromRemoteIfEmpty()
+        .onAppear { noteRemoteIfAny() }
+        .sheet(isPresented: $editingToken) {
+            FieldSheet(title: "短信口令", hint: "4 位数字",
+                       value: $draftToken, numeric: true, maxLen: 4) {
+                token = draftToken.trimmingCharacters(in: .whitespaces)
+                save()
+            }
         }
-        .onChange(of: client.remoteSmsNumbers) { _ in
-            fillFromRemoteIfEmpty()
+        .sheet(isPresented: $editingNums) {
+            NumsSheet(nums: $draftNums) {
+                nums = draftNums
+                save()
+            }
         }
     }
 
     // MARK: - 逻辑
-
-    private var cleanNums: [String] {
-        nums.map { SmsUtil.normalize($0) }.filter { !$0.isEmpty }
-    }
 
     private var statusText: String {
         let base: String
@@ -103,8 +120,7 @@ struct SmsCard: View {
         } else if cleanNums.isEmpty {
             base = "还没填号码：被控端不会回任何短信"
         } else {
-            base = "口令 \(token) · 已填 \(cleanNums.count) 个号码："
-                + cleanNums.map { SmsUtil.mask($0) }.joined(separator: "、")
+            base = "口令已设 · \(cleanNums.count) 个号码已填，点下面同步推给被控端"
         }
         return client.smsAckNote.isEmpty ? base : base + "\n" + client.smsAckNote
     }
@@ -114,20 +130,11 @@ struct SmsCard: View {
         Store.shared.smsNumbers = nums.map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
-    /// 连上以后被控端会回报一份配置；本机从没配过才回填，已填的内容一律不动
-    private func fillFromRemoteIfEmpty() {
-        guard let remote = client.remoteSmsToken else { return }
-        let localToken = Store.shared.smsToken
-        if localToken.count == 4 { return }
-        guard remote.count == 4 else { return }
-        token = remote
-        if let r = client.remoteSmsNumbers, !r.isEmpty {
-            var a = r
-            while a.count < 5 { a.append("") }
-            nums = Array(a.prefix(5))
-        }
-        save()
-        client.logLine("已从被控端回填短信配置：口令 \(remote)")
+    /// 连上以后被控端会回报一份配置——只报「有/没有、几个」，页面上一律不显示明文，也不回填覆盖
+    private func noteRemoteIfAny() {
+        guard client.connected, let remote = client.remoteSmsToken, remote.count == 4 else { return }
+        let n = (client.remoteSmsNumbers ?? []).filter { !$0.isEmpty }.count
+        client.logLine("被控端已有短信配置：口令已设 · \(n) 个号码（本机不改，只提示）")
     }
 
     private func push() {
@@ -145,11 +152,93 @@ struct SmsCard: View {
             return !v.trimmingCharacters(in: .whitespaces).isEmpty && n.count < 5
         }
         if let bad = bad {
-            client.logLine("「\(bad)」不像手机号，检查一下")
+            client.logLine("有一个号码不像手机号（\(bad.count) 位），检查一下")
             return
         }
         save()
         client.smsSet(token: tk, numbers: nums)
+    }
+}
+
+/// 一个字段的编辑窗口（口令这类，只在这里看得到）
+struct FieldSheet: View {
+    let title: String
+    let hint: String
+    @Binding var value: String
+    var numeric: Bool = false
+    var maxLen: Int = 8
+    var onSave: () -> Void = {}
+
+    @Environment(\.presentationMode) private var presentationMode
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text(hint)) {
+                    TextField(hint, text: Binding(
+                        get: { value },
+                        set: { v in
+                            let filtered = numeric ? v.filter { $0.isNumber } : v
+                            value = String(filtered.prefix(maxLen))
+                        }
+                    ))
+                    .font(.system(size: 16, design: .monospaced))
+                    .keyboardType(numeric ? .numberPad : .default)
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { presentationMode.wrappedValue.dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        onSave()
+                        presentationMode.wrappedValue.dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 5 个号码的编辑窗口
+struct NumsSheet: View {
+    @Binding var nums: [String]
+    var onSave: () -> Void = {}
+
+    @Environment(\.presentationMode) private var presentationMode
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("最多 5 个 11 位手机号，可空")) {
+                    ForEach(0..<5, id: \.self) { i in
+                        TextField("第 \(i + 1) 个", text: Binding(
+                            get: { nums.indices.contains(i) ? nums[i] : "" },
+                            set: { v in if nums.indices.contains(i) { nums[i] = v.filter { $0.isNumber } } }
+                        ))
+                        .font(.system(size: 15, design: .monospaced))
+                        .keyboardType(.numberPad)
+                    }
+                }
+            }
+            .navigationTitle("号码")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { presentationMode.wrappedValue.dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        while nums.count < 5 { nums.append("") }
+                        onSave()
+                        presentationMode.wrappedValue.dismiss()
+                    }
+                }
+            }
+        }
     }
 }
 

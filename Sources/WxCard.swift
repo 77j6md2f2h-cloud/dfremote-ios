@@ -12,6 +12,8 @@ struct WxCard: View {
     @State private var short: String = Store.shared.wxShort
     @State private var sender: String = Store.shared.wxSender
     @State private var editingSenders = false
+    @State private var editingShort = false
+    @State private var draftShort = ""
     @State private var draftSenders: [String] = []
     @FocusState private var focus: Bool
 
@@ -26,8 +28,7 @@ struct WxCard: View {
     private var summary: String {
         let list = names
         if list.isEmpty { return "任何人" }
-        if list.count == 1 { return list[0] }
-        return "\(list.count) 个：" + list.joined(separator: "、")
+        return "只认 \(list.count) 人"
     }
 
     private var note: String {
@@ -44,16 +45,20 @@ struct WxCard: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("短口令").font(.system(size: 9)).foregroundColor(Theme.sub)
-                    TextField("例 391", text: $short)
-                        .font(.system(size: 15, weight: .bold, design: .monospaced))
-                        .foregroundColor(Theme.pillText)
-                        .keyboardType(.numberPad)
-                        .focused($focus)
-                        .onChange(of: short) { v in
-                            let clean = String(v.filter { $0.isNumber }.prefix(3))
-                            if clean != v { short = clean }
-                            save()
-                        }
+                    HStack(spacing: 4) {
+                        Text(short.count == 3 ? "已设" : "未设")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(short.count == 3 ? Theme.pillText : Theme.sub)
+                        Spacer(minLength: 0)
+                        Text("修改")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundColor(Theme.pillText)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        draftShort = short
+                        editingShort = true
+                    }
                 }
                 .padding(.horizontal, 9)
                 .padding(.vertical, 7)
@@ -120,6 +125,13 @@ struct WxCard: View {
             }
         }
         .onAppear { fillFromRemoteIfEmpty() }
+        .sheet(isPresented: $editingShort) {
+            FieldSheet(title: "短口令", hint: "3 位数字", value: $draftShort,
+                       numeric: true, maxLen: 3) {
+                short = draftShort.trimmingCharacters(in: .whitespaces)
+                save()
+            }
+        }
         .sheet(isPresented: $editingSenders) {
             SenderEditor(names: $draftSenders) {
                 sender = draftSenders
@@ -138,10 +150,14 @@ struct WxCard: View {
 
     /// 本机没填过才拿被控端的回填
     private func fillFromRemoteIfEmpty() {
-        guard sender.isEmpty && short.isEmpty else { return }
-        if !client.remoteWxShort.isEmpty { short = client.remoteWxShort }
-        if !client.remoteWxSender.isEmpty { sender = client.remoteWxSender }
-        save()
+        guard client.connected else { return }
+        guard short.isEmpty && names.isEmpty else { return }
+        let hasShort = !client.remoteWxShort.isEmpty
+        let n = Self.split(client.remoteWxSender).count
+        guard hasShort || n > 0 else { return }
+        let shortText = hasShort ? "已设" : "未设"
+        let whoText = n == 0 ? "任何人" : "只认 \(n) 人"
+        client.logLine("被控端已有微信配置：短口令" + shortText + " · " + whoText + "（本机不覆盖）")
     }
 
     /// 单发一次微信口令（顶部那颗同步会再走这条路）
