@@ -628,7 +628,9 @@ final class RemoteClient: ObservableObject {
             mArr.append(["id": i + 1, "name": m.name, "slot": m.slotUp,
                          "intervalMs": m.intervalMs, "inRadial": m.isRadial, "steps": steps])
         }
-        let ok = send(["cmd": "sync", "id": nextId(), "points": pArr, "macros": mArr])
+        // 带上设备名：被控端的联动指令库靠它分组，能看出这批联动是哪台控制端推的
+        let ok = send(["cmd": "sync", "id": nextId(), "dev": devTag,
+                       "points": pArr, "macros": mArr])
         if !ok {
             logLine("同步失败：还没连上被控端")
             return false
