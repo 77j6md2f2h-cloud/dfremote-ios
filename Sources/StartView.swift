@@ -114,28 +114,35 @@ struct StartView: View {
         }
     }
 
+    /// 底部固定留两行文字高：露出来的就是窗自身的底色，不另画任何色块
+    private var logBottomGap: CGFloat { 20 }
+
     private var logBox: some View {
-        ScrollViewReader { sp in
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(Array(tailLines.enumerated()), id: \.offset) { idx, line in
-                        Text(line)
-                            .font(.system(size: 8, design: .monospaced))
-                            .foregroundColor(logColor(line))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .id(idx)
+        GeometryReader { geo in
+            ScrollViewReader { sp in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(tailLines.enumerated()), id: \.offset) { idx, line in
+                            Text(line)
+                                .font(.system(size: 8, design: .monospaced))
+                                .foregroundColor(logColor(line))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .id(idx)
+                        }
                     }
+                    .padding(.horizontal, 7)
+                    .padding(.top, 6)
+                    .padding(.bottom, logBottomGap)
+                    // 内容不满一屏时靠底排，底部这两行留白恒定不变
+                    .frame(minHeight: geo.size.height, alignment: .bottom)
                 }
-                .padding(.horizontal, 7)
-                .padding(.top, 6)
-                .padding(.bottom, 6)
-            }
-            .onChange(of: client.logLines.count) { _ in
-                let n = tailLines.count
-                guard n > 0 else { return }
-                withAnimation(.easeOut(duration: 0.15)) {
-                    sp.scrollTo(n - 1, anchor: .bottom)
+                .onChange(of: client.logLines.count) { _ in
+                    let n = tailLines.count
+                    guard n > 0 else { return }
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        sp.scrollTo(n - 1, anchor: .bottom)
+                    }
                 }
             }
         }
