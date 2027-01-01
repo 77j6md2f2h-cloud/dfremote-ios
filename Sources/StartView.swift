@@ -116,6 +116,7 @@ struct StartView: View {
 
     /// 底部固定留两行文字高：露出来的就是窗自身的底色，不另画任何色块
     private var logBottomGap: CGFloat { 20 }
+    private let logBottomAnchor = "logBottomAnchor"
 
     private var logBox: some View {
         GeometryReader { geo in
@@ -130,18 +131,21 @@ struct StartView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .id(idx)
                         }
+                        // 末尾这块真实空视图就是底部两行留白（露窗自身底色）
+                        // 滚动锚点指向它，所以它一直占住最底下两行，不会被滚出去
+                        Color.clear
+                            .frame(height: logBottomGap)
+                            .id(logBottomAnchor)
                     }
                     .padding(.horizontal, 7)
                     .padding(.top, 6)
-                    .padding(.bottom, logBottomGap)
                     // 内容不满一屏时靠底排，底部这两行留白恒定不变
                     .frame(minHeight: geo.size.height, alignment: .bottom)
                 }
                 .onChange(of: client.logLines.count) { _ in
-                    let n = tailLines.count
-                    guard n > 0 else { return }
+                    guard !tailLines.isEmpty else { return }
                     withAnimation(.easeOut(duration: 0.15)) {
-                        sp.scrollTo(n - 1, anchor: .bottom)
+                        sp.scrollTo(logBottomAnchor, anchor: .bottom)
                     }
                 }
             }
