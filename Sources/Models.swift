@@ -56,8 +56,12 @@ enum Payload {
 
     /// 解析 `BTR2|端口|配对码|地址1;地址2`
     static func parse(_ raw: String) -> ConnPayload {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: " ", with: "")
+        // 被控端短信带「DF远程 」这类前缀，从 BTR2| 处截到结尾，前缀直接丢掉
+        if let r = text.range(of: schemeName + "|"), r.lowerBound != text.startIndex {
+            text = String(text[r.lowerBound...])
+        }
         if text.isEmpty {
             return ConnPayload(endpoints: [], code: "", error: "先把被控端复制的连接串粘进来")
         }

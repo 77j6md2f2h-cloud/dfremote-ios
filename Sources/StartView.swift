@@ -121,7 +121,7 @@ struct StartView: View {
                     ForEach(Array(tailLines.enumerated()), id: \.offset) { idx, line in
                         Text(line)
                             .font(.system(size: 8, design: .monospaced))
-                            .foregroundColor(Color(red: 0.72, green: 0.96, blue: 0.82))
+                            .foregroundColor(logColor(line))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .id(idx)
@@ -181,7 +181,7 @@ struct StartView: View {
     private var muteMiniCard: some View {
         VStack(spacing: 6) {
             Text("静音/同步")
-                .font(.system(size: 10, weight: .bold))
+                .font(.system(size: 11, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .foregroundColor(Theme.ink)
@@ -203,13 +203,13 @@ struct StartView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 10, weight: .bold))
+                .font(.system(size: 11, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .foregroundColor(Theme.ink)
             HStack(spacing: 2) {
                 Text(blockLabel)
-                    .font(.system(size: 8))
+                    .font(.system(size: 9))
                     .lineLimit(1)
                     .foregroundColor(Theme.ink)
                 Spacer(minLength: 0)
@@ -219,7 +219,7 @@ struct StartView: View {
             }
             HStack(spacing: 2) {
                 Text("同步")
-                    .font(.system(size: 8))
+                    .font(.system(size: 9))
                     .lineLimit(1)
                     .foregroundColor(Theme.ink)
                 Spacer(minLength: 0)
@@ -248,6 +248,23 @@ struct StartView: View {
 
     private var tailLines: [String] {
         Array(client.logLines.suffix(40))
+    }
+
+    /// 日志按真实结果上色：绿=成功/正常，灰=进行中或等待，红=失败
+    private func logColor(_ line: String) -> Color {
+        let green = Color(red: 0.482, green: 0.941, blue: 0.651)   // #7BF0A6
+        let grey = Color(red: 0.839, green: 0.871, blue: 0.910)    // #D6DEE8
+        let red = Color(red: 1.0, green: 0.376, blue: 0.376)       // #FF6060
+        // 累计统计行按结果判：抓到过一次就绿，成功 0 且请求非 0 才红
+        if line.contains("画面统计") {
+            if line.contains("请求 0") { return green }
+            return line.contains("抓图成功 0") ? red : green
+        }
+        let fails = ["失败", "错误", "异常", "无法", "超时", "拒绝", "没", "断开", "未返回"]
+        if fails.contains(where: { line.contains($0) }) { return red }
+        let waits = ["中", "正在", "重试", "等待"]
+        if waits.contains(where: { line.contains($0) }) { return grey }
+        return green
     }
 
     // MARK: 右侧画面（300pt 宽，按高度撑满，不留左右黑边）
@@ -543,13 +560,13 @@ struct MiniSwitch: View {
                 Capsule().fill(enabled ? (isOn ? onColor : offColor) : disabledTrack)
                 Circle()
                     .fill(enabled ? Color.white : disabledThumb)
-                    .frame(width: 12, height: 12)
-                    .offset(x: isOn ? 9 : -9)
+                    .frame(width: 13, height: 13)
+                    .offset(x: isOn ? 10 : -10)
             }
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .frame(width: 34, height: 18)
+        .frame(width: 38, height: 20)
         .animation(.easeOut(duration: 0.16), value: isOn)
     }
 }
